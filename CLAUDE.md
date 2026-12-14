@@ -22,7 +22,7 @@ pytest -q                     # run before and after every change
 Colab: `run.py` or `startup.sh` bind 0.0.0.0:8080. Both call `uvicorn osint.app:app`.
 
 Env: `OSINT_HOST`, `OSINT_PORT` (8080), `OSINT_DATA_DIR` (default `data/app`: SQLite,
-`secrets.env`, `session.secret`, `ai.json`), `OSINT_STRICT_HOSTS`.
+`secrets.env`, `session.secret`, `ai.json`), `OSINT_STRICT_HOSTS`, `OSINT_ALLOW_EXTENSIONS`.
 
 ## Stack
 FastAPI (one process), SQLite + FTS5 trigram, Jinja2, vanilla JS (`osint/static/js/app.js`)
@@ -47,7 +47,8 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 
 ## Pages
 `/` Investigate (`/bulk` 301s here), `/history`, `/graph`, `/providers`, `/ai`,
-`/maintain`, `/lookup/{id}`, `/healthz`, `/download.zip`.
+`/maintain`, `/lookup/{id}`, `/healthz`, `/download.zip`, `/extension.zip`.
+Browser extension: `extension/` (thin MV3 client of the API; see `extension/README.md`).
 
 ## HARD RULES (do not change, even when refactoring or redesigning)
 1. **No blended verdict.** Every claim is attributed to the source that produced it.
