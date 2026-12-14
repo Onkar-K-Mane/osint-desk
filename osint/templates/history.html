@@ -2,7 +2,10 @@
 {% block title %}History — {{ app_name }}{% endblock %}
 {% block content %}
   <header class="page-head compact">
-    <h1>History</h1>
+    <div>
+      <h1>History</h1>
+      <p>Every indicator you have looked up, newest first. Search matches any part of a value.</p>
+    </div>
   </header>
   <form class="search sticky-desk" id="hist-form" method="get" action="/history">
     <input type="search" id="hist-q" name="q" value="{{ q }}" placeholder="Search — types as you go" aria-label="Search history" autocomplete="off">
@@ -12,7 +15,7 @@
         <option value="{{ t }}" {{ 'selected' if ftype == t else '' }}>{{ t }}</option>
       {% endfor %}
     </select>
-    <a class="btn" href="/api/export?fmt=csv">CSV</a>
+    <a class="btn" href="/api/export?fmt=csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>CSV</a>
   </form>
   <div id="hist-list" class="history-list" {% if not items %}data-empty="1"{% endif %}>
     {% if not items %}
@@ -20,7 +23,7 @@
     {% else %}
       {% for it in items %}
         <a class="hist" href="/?prefill={{ it.value | urlencode }}">
-          <span class="t">{{ it.type }}</span>
+          <span class="t t-{{ it.type }}">{{ it.type }}</span>
           <span class="v">{{ it.value | defang }}</span>
           <span class="meta">
             {{ it.lookup_count }} lookup{{ '' if it.lookup_count == 1 else 's' }}

@@ -38,6 +38,12 @@ streams in, a compact/comfortable density toggle, **Report** download (Markdown 
 always defanged, one section per source, no blended score), and a composer draft that
 survives a reload. Theme and density persist and apply before first paint.
 
+Results use two columns on wide screens: the decision card and source cards on the left,
+and a pinned side panel with actions, **Your call** (your verdict and note) and the
+link-only sources. Below 1180px they stack: decision, case tools, then the cards.
+**Explain** on a card or on the decision flips it to the configured AI's explanation;
+clicking card text never does that, so values can be selected and copied safely.
+
 ## Browser extension
 
 `extension/` is a Manifest V3 extension (Chrome, Edge, Firefox 121+) that puts the desk in

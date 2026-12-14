@@ -174,7 +174,20 @@
     ext: "M14 4h6v6M20 4 10 14",
     flip: "M4 7h11M15 7l-3-3M15 7l-3 3M20 17H9M9 17l3-3M9 17l3 3",
     raw: "M8 6h13M8 12h13M8 18h13M4 6v.01M4 12v.01M4 18v.01",
+    spark: "M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8L18 14z",
   };
+
+  // Labelled "Explain" button: the only way to flip a card or the summary to its AI face.
+  function explainBtn(label, onClick) {
+    const b = el("button", { type: "button", class: "explain-btn", title: label, "aria-label": label });
+    b.appendChild(svgIcon(ICO.spark));
+    b.appendChild(document.createTextNode("Explain"));
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      onClick(ev);
+    });
+    return b;
+  }
 
   function uniqueFacts(data) {
     const out = [];
@@ -273,8 +286,7 @@
       class: "card accent-" + kind + (kind === "link" ? " card-link" : ""),
       "data-provider": data.provider,
       "data-kind": kind,
-      tabindex: "0",
-      title: "Click to flip — finding summary",
+      "aria-label": (data.provider_name || data.provider) + ": " + ((BADGE[kind] || BADGE.info).text),
     });
     const inner = el("div", { class: "card-inner" });
     const front = el("div", { class: "card-face front" });
@@ -353,26 +365,35 @@
       foot.appendChild(raw);
       foot.appendChild(iconBtn("Copy raw", ICO.copy, () => copyRaw(data.id)));
     }
-    foot.appendChild(iconBtn("Flip finding", ICO.flip, flipCard));
+    // Flipping asks the configured AI, so it happens only from this button, never from a
+    // stray click on the card (analysts select and copy card text all the time).
+    foot.appendChild(explainBtn("Explain " + (data.provider_name || data.provider) + " with AI", flipCard));
     front.appendChild(foot);
 
     const back = el("div", { class: "card-face back" });
     const bhead = el("div", { class: "card-head" });
-    bhead.appendChild(el("h3", { text: "AI" }));
+    const btitle = el("div", { class: "card-title" });
+    btitle.appendChild(el("span", { class: "ai-badge", text: "✦ " + aiLabel() }));
+    btitle.appendChild(el("p", { class: "back-src", text: data.provider_name || data.provider }));
+    bhead.appendChild(btitle);
     const slot = el("div", { class: "ai-explain", text: "Flip to explain this source." });
     bhead.appendChild(iconBtn("Copy explanation", ICO.copy, () => writeClip(slot.textContent || "")));
     back.appendChild(bhead);
-    back.appendChild(el("p", { class: "back-src", text: data.provider_name || data.provider }));
     back.appendChild(slot);
-    const again = el("button", { type: "button", class: "btn raw-btn", text: "Again" });
+    const bact = el("div", { class: "back-actions" });
+    const backBtn = el("button", { type: "button", class: "btn btn-sm", text: "← Back to source" });
+    backBtn.addEventListener("click", flipCard);
+    const again = el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Ask again" });
     again.addEventListener("click", (ev) => {
       ev.stopPropagation();
       delete state.aiCache[explainKey(data)];
       delete state.aiPending[explainKey(data)];
       loadCardExplain(card, data, true);
     });
-    back.appendChild(again);
-    back.appendChild(el("p", { class: "back-hint", text: "Click the card to return" }));
+    bact.appendChild(backBtn);
+    bact.appendChild(again);
+    back.appendChild(bact);
+    back.appendChild(el("p", { class: "back-hint", text: "AI output is untrusted. Check it against the raw data." }));
 
     inner.appendChild(front);
     inner.appendChild(back);
@@ -383,16 +404,6 @@
       if (cached) slot.textContent = cached;
       else if (state.aiPending[explainKey(data)]) slot.textContent = "Asking " + aiLabel() + "…";
     }
-    card.addEventListener("click", (ev) => {
-      if (ev.target.closest("a,button,input,select,textarea")) return;
-      flipCard(ev);
-    });
-    card.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        flipCard(ev);
-      }
-    });
     return card;
   }
 
@@ -513,7 +524,7 @@
       return;
     }
     host.classList.remove("hidden");
-    host.appendChild(el("p", { class: "section-label", text: "Query in source" }));
+    host.appendChild(el("p", { class: "section-label", text: "Query in source · " + all.length }));
     all.forEach((r) => {
       const a = el("a", {
         class: "link-row",
@@ -523,7 +534,7 @@
         title: "Open " + (r.provider_name || r.provider) + " with this IOC",
       });
       a.appendChild(el("span", { class: "link-name", text: r.provider_name || r.provider }));
-      a.appendChild(el("span", { class: "link-go", text: "Open" }));
+      a.appendChild(el("span", { class: "link-go", "aria-hidden": "true", text: "↗" }));
       host.appendChild(a);
     });
   }
@@ -644,8 +655,10 @@
     host.classList.remove("hidden");
     host.innerHTML = "";
     host.classList.add("is-flip");
-    host.setAttribute("tabindex", "0");
-    host.setAttribute("title", "Click to flip — AI explanation");
+    host.removeAttribute("tabindex");
+    host.removeAttribute("title");
+    host.onclick = null;
+    host.onkeydown = null;
     const stance = decisionStance(vis);
     host.classList.remove("malicious", "suspicious", "benign", "info");
     host.classList.add(stance.cls);
@@ -653,7 +666,10 @@
     const front = el("div", { class: "card-face front" });
     const head = el("div", { class: "sum-head" });
     head.appendChild(el("p", { class: "sum-kicker", text: "Decision" }));
-    head.appendChild(iconBtn("Copy summary", ICO.copy, () => copyLocalSummary(vis)));
+    const acts = el("div", { class: "sum-actions" });
+    acts.appendChild(explainBtn("Explain this decision with AI", flipSum));
+    acts.appendChild(iconBtn("Copy summary", ICO.copy, () => copyLocalSummary(vis)));
+    head.appendChild(acts);
     front.appendChild(head);
     front.appendChild(el("h2", { text: stance.title }));
     front.appendChild(el("p", { class: "sum-why", text: stance.why }));
@@ -685,21 +701,26 @@
       front.appendChild(ul);
     }
     const back = el("div", { class: "card-face back" });
-    const bhead = el("div", { class: "card-head" });
-    bhead.appendChild(el("h3", { text: "AI" }));
+    const bhead = el("div", { class: "sum-head" });
+    bhead.appendChild(el("p", { class: "sum-kicker", text: "✦ " + aiLabel() + " on this decision" }));
     const slot = el("div", { class: "ai-explain", text: "Flip to explain this summary." });
     bhead.appendChild(iconBtn("Copy explanation", ICO.copy, () => writeClip(slot.textContent || "")));
     back.appendChild(bhead);
     back.appendChild(slot);
-    const again = el("button", { type: "button", class: "btn raw-btn", text: "Again" });
+    const bact = el("div", { class: "back-actions" });
+    const backBtn = el("button", { type: "button", class: "btn btn-sm", text: "← Back to decision" });
+    backBtn.addEventListener("click", flipSum);
+    const again = el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Ask again" });
     again.addEventListener("click", (ev) => {
       ev.stopPropagation();
       delete state.aiCache.summary;
       delete state.aiPending.summary;
       loadSummaryExplain(slot, true);
     });
-    back.appendChild(again);
-    back.appendChild(el("p", { class: "back-hint", text: "Click the card to return" }));
+    bact.appendChild(backBtn);
+    bact.appendChild(again);
+    back.appendChild(bact);
+    back.appendChild(el("p", { class: "back-hint", text: "AI output is untrusted. Each claim should trace back to a source card." }));
     inner.appendChild(front);
     inner.appendChild(back);
     host.appendChild(inner);
@@ -714,16 +735,6 @@
       host.classList.toggle("flipped");
       if (host.classList.contains("flipped")) loadSummaryExplain(slot, false);
     }
-    host.onclick = (ev) => {
-      if (ev.target.closest("a,button,input,select,textarea")) return;
-      flipSum(ev);
-    };
-    host.onkeydown = (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        flipSum(ev);
-      }
-    };
   }
 
   async function loadSummaryExplain(slot, force) {
@@ -817,6 +828,8 @@
         class: "stat " + k + " filter-pill" + (state.filter === k ? " on" : ""),
         "data-filter": k,
       });
+      const mark = (BADGE[k === "error" ? "error" : k] || {}).mark;
+      if (mark) b.appendChild(el("span", { class: "mk", "aria-hidden": "true", text: mark }));
       b.appendChild(el("div", { class: "n", text: String(n) }));
       b.appendChild(el("div", { class: "l", text: label }));
       b.addEventListener("click", () => {
@@ -987,8 +1000,12 @@
       }
       childHost.classList.remove("hidden");
       childHost.innerHTML = "";
-      childHost.appendChild(el("div", { class: "section-label", text: "Host / domain lookup (auto)" }));
-      childHost.appendChild(el("p", { class: "ioc-line", text: defang(d.value) }));
+      const chead = el("div", { class: "child-head" });
+      chead.appendChild(el("span", { class: "child-arrow", "aria-hidden": "true", text: "↳" }));
+      chead.appendChild(el("span", { class: "case-type", "data-type": d.type || "domain", text: d.type || "domain" }));
+      chead.appendChild(el("span", { class: "ioc-line", text: defang(d.value) }));
+      chead.appendChild(el("span", { class: "child-note", text: "Host / domain lookup (auto)" }));
+      childHost.appendChild(chead);
       const childGrid = el("div", { class: "grid" });
       childHost.appendChild(childGrid);
       attachStream(d.lookup_id, childGrid);
@@ -1109,7 +1126,9 @@
         "data-type": lu.type,
       });
       const head = el("div", { class: "case-head" });
-      const line = el("button", { type: "button", class: "ioc-line case-jump", text: lu.type + "  " + defang(lu.value) });
+      const line = el("button", { type: "button", class: "ioc-line case-jump", "aria-label": lu.type + " " + defang(lu.value) });
+      line.appendChild(el("span", { class: "case-type", "data-type": lu.type, text: lu.type }));
+      line.appendChild(el("span", { class: "v", text: defang(lu.value) }));
       line.addEventListener("click", () => focusLookup(lu));
       head.appendChild(line);
       head.appendChild(iconBtn("Copy", ICO.copy, () => writeClip(defang(lu.value))));
@@ -1300,7 +1319,7 @@
     }
     items.forEach((it) => {
       const a = el("a", { class: "hist", href: "/?prefill=" + encodeURIComponent(it.value) });
-      a.appendChild(el("span", { class: "t", text: it.type || "" }));
+      a.appendChild(el("span", { class: "t t-" + (it.type || ""), text: it.type || "" }));
       a.appendChild(el("span", { class: "v", text: defang(it.value || "") }));
       const when = relTime(it.last_seen);
       let meta = (it.lookup_count || 0) + " lookup" + (it.lookup_count === 1 ? "" : "s");
@@ -1517,8 +1536,8 @@
       canvas.appendChild(svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: stroke, "stroke-opacity": "0.2", "stroke-width": "1" }));
     });
     pts.forEach((p, i) => {
-      const g = svg("g", { style: "cursor:pointer" });
-      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 6, fill: stroke }));
+      const g = svg("g", { class: "node t-" + (p.n.type || "") });
+      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 7 }));
       const t = svg("text", {
         x: String(p.x + 10),
         y: String(p.y + 4 + (i % 3 - 1) * 12),
