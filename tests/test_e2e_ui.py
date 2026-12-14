@@ -221,3 +221,32 @@ def test_providers_filter(page, server):
     visible = page.locator(".prov-grid .card:not(.hidden)")
     assert all(s == "needs" for s in [visible.nth(i).get_attribute("data-state") for i in range(visible.count())])
     assert page.get_attribute("[data-pf=needs]", "aria-pressed") == "true"
+
+
+def test_cards_flip_only_from_the_explain_button(page, server):
+    """Hard rule 10: flipping asks the AI. Selecting or clicking card text must not do that."""
+    _run_lookup(page, server)
+    card = page.locator(".grid .card[data-provider]").first
+    card.locator(".card-face.front .summary, .card-face.front .facts .v").first.click()
+    assert page.locator(".card.flipped").count() == 0
+    card.locator(".explain-btn").click()
+    assert page.locator(".card.flipped").count() == 1
+    card.locator(".card-face.back .btn", has_text="Back").click()
+    assert page.locator(".card.flipped").count() == 0
+
+
+def test_window_scrolls_and_topbar_stays_pinned(page, server):
+    """The window (not <body>) is the scroll container, so scroll restore and sticky bars work."""
+    _run_lookup(page, server, "From: a@evil.example.com\nURL: hxxp://bad[.]example[.]com/x\nIP: 10.0.0.9")
+    page.set_viewport_size({"width": 1280, "height": 500})
+    assert page.evaluate("document.scrollingElement.scrollHeight > window.innerHeight")
+    page.evaluate("window.scrollTo(0, 400)")
+    assert page.evaluate("window.scrollY") > 0
+    assert page.evaluate("document.querySelector('.topbar').getBoundingClientRect().top") == 0
+
+
+def test_graph_recent_chips_are_defanged(page, server):
+    _run_lookup(page, server)
+    page.goto(server.base + "/graph")
+    chips = " ".join(page.locator(".chips .chip").all_inner_texts())
+    assert IP_DEFANGED in chips and IP + " " not in chips + " "

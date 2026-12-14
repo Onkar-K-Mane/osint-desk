@@ -23,22 +23,22 @@
       <article class="card" data-state="{{ 'needs' if c.needs_key and not c.has_key else 'ready' }}" data-search="{{ (c.name ~ ' ' ~ (c.types | join(' ')) ~ ' ' ~ c.mode) | lower }}">
         <div class="card-head">
           <h3>{{ c.name }}</h3>
-          <span class="verdict">{{ c.mode }}</span>
+          <span class="badge">{{ c.mode }}</span>
         </div>
         <p class="summary">{{ c.types | join(", ") }}{% if c.auto_query %} · auto{% else %} · on-demand{% endif %}</p>
         {% if c.needs_key %}
-          <p class="tos">Key {{ "configured" if c.has_key else "missing" }} ({{ c.key_env }})</p>
+          <p class="key-state"><span class="dot {{ 'ok' if c.has_key else '' }}" aria-hidden="true"></span>Key {{ "configured" if c.has_key else "missing" }} <code>{{ c.key_env }}</code></p>
           <div class="key-row">
-            <input type="password" autocomplete="off" data-key-for="{{ c.id }}" placeholder="paste key — never shown again">
+            <input type="password" autocomplete="off" data-key-for="{{ c.id }}" placeholder="Paste key — never shown again" aria-label="{{ c.name }} API key">
             <button type="button" class="btn js-save-key" data-id="{{ c.id }}">Save</button>
           </div>
         {% else %}
-          <p class="tos">No key required.</p>
+          <p class="key-state"><span class="dot ok" aria-hidden="true"></span>No key required</p>
         {% endif %}
         {% if c.quota %}
           {% for w, q in c.quota.items() %}
-            <div>
-              <p class="tos">{{ w }} {{ q.used }}/{{ q.limit }}</p>
+            <div class="quota-row">
+              <p class="tos">{{ w }} quota · {{ q.used }}/{{ q.limit }}</p>
               <div class="quota" aria-hidden="true"><span style="width: {{ (q.used / q.limit * 100) if q.limit else 0 }}%"></span></div>
             </div>
           {% endfor %}

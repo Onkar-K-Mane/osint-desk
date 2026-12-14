@@ -7,8 +7,8 @@
       <p>Stored pivot edges around an indicator. Click a node to investigate it.</p>
     </div>
   </header>
-  <form class="search" method="get" action="/graph">
-    <input name="type" value="{{ gtype }}" placeholder="type (ip, domain, url, hash, email)" aria-label="Indicator type" style="max-width:180px">
+  <form class="search graph-form" method="get" action="/graph">
+    <input name="type" value="{{ gtype }}" placeholder="type (ip, domain, url, hash, email)" aria-label="Indicator type">
     <input name="value" value="{{ gvalue }}" placeholder="indicator value" aria-label="Indicator value">
     <button class="btn btn-primary" type="submit">Show</button>
   </form>
@@ -21,7 +21,7 @@
       <div class="section-label">Recent indicators</div>
       <div class="chips">
         {% for it in recent %}
-          <a class="chip" href="/graph?type={{ it.type }}&value={{ it.value | urlencode }}">{{ it.type }} · {{ it.value }}</a>
+          <a class="chip" href="/graph?type={{ it.type }}&value={{ it.value | urlencode }}"><span class="type-label t-{{ it.type }}">{{ it.type }}</span>{{ it.value | defang }}</a>
         {% endfor %}
       </div>
     {% endif %}

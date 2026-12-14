@@ -66,6 +66,15 @@ headers on all `/api/` writes; not for the public internet without access contro
 - Density is `html[data-density="compact"]`; theme is `html[data-theme]`; both are plain
   CSS variable overrides.
 - Dialogs use native `<dialog>` (focus trap, Esc, inert page).
+- Layout: the window scrolls (not `<body>`); `.topbar` and `.rail` are sticky. Investigate
+  results are `.results-layout` = `.results-main` + `.results-side` (actions, `#analyst`,
+  `#link-only`). Below 1180px `.results-main` is `display: contents` and CSS `order` puts
+  decision -> side tools -> filters/cards. Side blocks hide via `:has()` until their content is live.
+- Flipping (hard rule 10) happens only from the labelled `.explain-btn` on a card or the
+  decision card, and returns via its "Back" button. The card itself is not a click target,
+  so selecting or copying values never triggers an AI request.
+- Indicator types carry `data-type` / `.t-<type>` and render as a colored label with the
+  type name (`--t-ip`, `--t-domain`, ...). Accent is violet so it never reads as a verdict.
 
 ## Tests
 `pytest -q` runs unit tests, UI contract tests (`tests/test_ui.py`) and, when Playwright and
@@ -73,6 +82,9 @@ Chromium are installed, browser tests (`tests/test_e2e_ui.py`, offline, reserved
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- UI makeover: new tokens and shell, two-column results with a pinned case-tools panel,
+  recent-investigations list, restyled History/Providers/AI/Maintain/Graph. Cards flip only
+  from Explain. Graph "recent indicators" chips are now defanged (hard rule 11).
 - Colab notebook: start from port 8000 (8080 is Colab's), safe re-run, visible startup errors.
 - IPv6 free-text extraction removed (was violating hard rule 5); tests added.
 - CSP no longer allows `https://grok.com`; the `grok.com` script tag was removed from
@@ -96,4 +108,3 @@ Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Known open items
 - Browser tests are skipped when Playwright/Chromium are missing.
-- `/graph`, `/providers`, `/ai`, `/maintain` inherit the new tokens but keep their old layouts.
