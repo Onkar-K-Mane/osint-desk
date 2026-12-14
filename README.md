@@ -16,6 +16,8 @@ pip install -r requirements-dev.txt && python3 -m playwright install chromium
 ```
 
 Colab / preview: `python3 run.py` or `bash startup.sh` bind `0.0.0.0:8080`.
+In Colab, port 8080 is taken by Colab's own server: the notebook picks the first free
+port from 8000; with `run.py` set it yourself, e.g. `OSINT_PORT=8000 python3 run.py`.
 `osint.config.DEFAULT_HOST` is loopback (`127.0.0.1`); only those two entry points opt in
 to all interfaces. **Not safe for the public internet without access control.**
 

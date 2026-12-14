@@ -41,6 +41,9 @@ headers on all `/api/` writes; not for the public internet without access contro
 - `OSINT_STRICT_HOSTS` defaults to on: Host/Origin must be localhost (`127.0.0.1`,
   `[::1]`, `*.localhost`) or a known preview suffix (`RELAXED_SUFFIXES` in `security.py`).
   `run.py`, `startup.sh` and the Colab notebook set it to `0` for proxy Host headers.
+- Colab reserves port 8080 for its own server. The notebook's start cell scans from 8000
+  (or `OSINT_PORT`), checks ports on `0.0.0.0` (the address it binds), reuses a running desk
+  only if `/healthz` names OSINT Desk, and raises the uvicorn error if startup fails.
 - CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; ...`.
   No third-party scripts are loaded.
 
@@ -70,6 +73,7 @@ Chromium are installed, browser tests (`tests/test_e2e_ui.py`, offline, reserved
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Colab notebook: start from port 8000 (8080 is Colab's), safe re-run, visible startup errors.
 - IPv6 free-text extraction removed (was violating hard rule 5); tests added.
 - CSP no longer allows `https://grok.com`; the `grok.com` script tag was removed from
   `base.html`.
