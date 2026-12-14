@@ -2,8 +2,9 @@
 {% block title %}Investigate — {{ app_name }}{% endblock %}
 {% block bodyattr %}{% if resume_lookup %}data-resume="{{ resume_lookup }}"{% endif %}{% if resume_indicator %}data-indicator-id="{{ resume_indicator.id }}"{% endif %}{% endblock %}
 {% block content %}
-  <header class="page-head compact">
+  <header class="investigate-head">
     <h1>Investigate</h1>
+    <p>Paste an alert or a single indicator. Every source answers on its own card — nothing is blended into one score.</p>
   </header>
 
   <form id="investigate-form" class="composer" method="post" action="/api/lookups">
@@ -15,88 +16,111 @@
     </div>
     <textarea id="ioc" name="text" class="ioc-input" rows="1" placeholder="Paste an alert, or one IP, domain, URL, hash or email. Defanged input is fine." spellcheck="false" autocomplete="off" {% if resume_indicator %}data-seed="{{ resume_indicator.value }}"{% endif %}></textarea>
     <div class="composer-actions">
-      <button class="btn btn-primary" type="submit" id="run-btn">Run lookup <kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">&#8629;</kbd></button>
-      <label class="chk">
-        <input type="checkbox" id="use-ai"> AI extract
-      </label>
-      <button type="button" class="btn btn-ghost" id="clear-ioc" hidden>Clear</button>
+      <div class="chips examples" role="group" aria-label="Examples">
+        <span class="chips-label">Try</span>
+        <button type="button" class="chip js-example" data-value="8.8.8.8">8.8.8.8</button>
+        <button type="button" class="chip js-example" data-value="scanme.nmap.org">scanme.nmap.org</button>
+        <button type="button" class="chip js-example" data-value="44d88612fea8a8f36de82e1278abb02f">EICAR hash</button>
+        <button type="button" class="chip js-example" data-value="10.0.0.8">10.0.0.8</button>
+        <button type="button" class="chip js-example" data-value="From: bad@evil.example.com&#10;URL: hxxp://malware[.]example[.]com/gate.php&#10;IP: 8.8.8.8&#10;Hash: 44d88612fea8a8f36de82e1278abb02f">Alert blob</button>
+      </div>
+      <div class="run-group">
+        <label class="chk" title="Let the configured AI find indicators the extractor missed. Results still pass local validation.">
+          <input type="checkbox" id="use-ai"> AI extract
+        </label>
+        <button type="button" class="btn btn-ghost" id="clear-ioc" hidden>Clear</button>
+        <button class="btn btn-primary" type="submit" id="run-btn">Run lookup <kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">&#8629;</kbd></button>
+      </div>
     </div>
   </form>
 
-  <div id="analyst" class="case-strip hidden" role="group" aria-label="Analyst verdict and note">
-    <select id="av-verdict" class="verdict-select" aria-label="Analyst verdict" disabled>
-      <option value="">Verdict</option>
-      <option value="escalated">Escalated</option>
-      <option value="false_positive">False positive</option>
-      <option value="benign">Benign</option>
-      <option value="monitoring">Monitoring</option>
-    </select>
-    <input type="text" id="av-note" placeholder="Note for this indicator" aria-label="Analyst note" maxlength="500" disabled>
-  </div>
-
-  <div class="chips" role="group" aria-label="Examples">
-    <span class="chips-label">Try</span>
-    <button type="button" class="chip js-example" data-value="8.8.8.8">8.8.8.8</button>
-    <button type="button" class="chip js-example" data-value="scanme.nmap.org">scanme.nmap.org</button>
-    <button type="button" class="chip js-example" data-value="44d88612fea8a8f36de82e1278abb02f">EICAR</button>
-    <button type="button" class="chip js-example" data-value="10.0.0.8">10.0.0.8</button>
-    <button type="button" class="chip js-example" data-value="From: bad@evil.example.com&#10;URL: hxxp://malware[.]example[.]com/gate.php&#10;IP: 8.8.8.8&#10;Hash: 44d88612fea8a8f36de82e1278abb02f">Alert blob</button>
-  </div>
-
-  {% if recent %}
-  <div id="recent-chips" class="chips recent-chips" role="group" aria-label="Recent indicators">
-    <span class="chips-label">Recent</span>
-    {% for it in recent %}
-      <button type="button" class="chip js-example" data-value="{{ it.value }}">{{ it.type }} &middot; {{ it.value | defang }}</button>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  <section id="empty-state" class="empty-hero" aria-labelledby="how-h">
-    <h2 id="how-h">One indicator, every source, no blended score</h2>
-    <ol class="steps">
-      <li><strong>Paste</strong>An alert blob or a single IOC. Indicators are extracted and defanged for you.</li>
-      <li><strong>Compare</strong>One card per source, streamed as each answers. Sources are never merged into one number.</li>
-      <li><strong>Decide</strong>A short decision card shows stance, why, and where sources agree. You make the call.</li>
-    </ol>
-    <p class="privacy-note">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      Private and reserved addresses are blocked locally and never leave this machine.
-    </p>
-  </section>
-
   <div id="extracted" class="extracted hidden">
     <div class="extracted-head">
-      <span class="section-label">Extracted</span>
+      <span class="section-label">Extracted indicators</span>
       <div id="type-bar" class="type-bar" role="tablist" aria-label="Filter by indicator type"></div>
     </div>
     <div id="ioc-tray" class="ioc-tray"></div>
   </div>
 
-  <div id="live" class="hidden">
-    <div class="top-split">
-      <aside id="summary-panel" class="summary-panel hidden"></aside>
-      <aside id="link-only" class="link-rail hidden" aria-label="Query in source"></aside>
-    </div>
-    <div class="sticky-desk sticky-results">
-      <div id="rollup" class="rollup hidden" role="group" aria-label="Outcome filters"></div>
-      <p id="coverage" class="coverage"></p>
-      <p id="quota-line" class="coverage hidden"></p>
-      <div id="toolbar" class="toolbar hidden">
-        <button type="button" class="btn" id="open-graph">Graph</button>
-        <button type="button" class="btn" id="copy-iocs">Copy IOCs</button>
-        <button type="button" class="btn" id="refresh-all">Refresh all</button>
-        <button type="button" class="btn" id="ai-ticket">Ticket</button>
+  <section id="empty-state" class="empty-hero" aria-labelledby="how-h">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Recent investigations</h2>
+        <a href="/history">All history &rarr;</a>
       </div>
+      {% if recent %}
+      <div id="recent-chips" class="recent-list" role="group" aria-label="Recent indicators">
+        {% for it in recent %}
+          <button type="button" class="recent-row js-example" data-value="{{ it.value }}" data-type="{{ it.type }}" title="Run {{ it.type }} again">
+            <span class="type-label">{{ it.type }}</span>
+            <span class="v">{{ it.value | defang }}</span>
+            <span class="meta">{{ it.lookup_count }}&times; · <time datetime="{{ it.last_seen }}">{{ it.last_seen | short_dt }}</time></span>
+          </button>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="recent-empty">Nothing yet. Try one of the examples above — <span class="mono">10.0.0.8</span> shows the local policy block without any external request.</p>
+      {% endif %}
     </div>
-    <div id="av-history" class="av-history"></div>
-    <aside id="hunt-panel" class="summary-panel hidden"></aside>
-    <div id="ai-out" class="ai-out hidden"></div>
-    <div class="live-main">
-      <div id="case-board"></div>
-      <div id="cards" class="grid hidden"></div>
-      <div id="pivots" class="hidden"></div>
-      <div id="child" class="child-block hidden"></div>
+    <div class="panel">
+      <h2 id="how-h">One indicator, every source, no blended score</h2>
+      <ol class="steps">
+        <li><strong>Paste</strong>An alert blob or a single IOC. Indicators are extracted and defanged for you.</li>
+        <li><strong>Compare</strong>One card per source, streamed as each answers. Sources are never merged into one number.</li>
+        <li><strong>Decide</strong>A short decision card shows stance, why, and where sources agree. You make the call.</li>
+      </ol>
+      <p class="privacy-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        Private and reserved addresses are blocked locally and never leave this machine.
+      </p>
+    </div>
+  </section>
+
+  <div id="live" class="hidden">
+    <div class="results-layout">
+      <div class="results-main">
+        <aside id="summary-panel" class="summary-panel hidden" aria-label="Decision"></aside>
+        <div class="sticky-desk sticky-results">
+          <div id="rollup" class="rollup hidden" role="group" aria-label="Outcome filters"></div>
+          <p id="coverage" class="coverage"></p>
+          <p id="quota-line" class="coverage hidden"></p>
+        </div>
+        <aside id="hunt-panel" class="summary-panel hidden"></aside>
+        <div id="ai-out" class="ai-out hidden"></div>
+        <div class="live-main">
+          <div id="case-board"></div>
+          <div id="cards" class="grid hidden"></div>
+          <div id="pivots" class="hidden"></div>
+          <div id="child" class="child-block hidden"></div>
+        </div>
+      </div>
+
+      <aside class="results-side" aria-label="Case tools">
+        <div class="side-block side-actions">
+          <p class="section-label">Actions</p>
+          <div id="toolbar" class="toolbar hidden">
+            <button type="button" class="btn" id="open-graph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11.2 15.6 7.2M8.2 12.8 15.6 16.8"/></svg>Graph</button>
+            <button type="button" class="btn" id="copy-iocs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM4 16V4h12"/></svg>Copy IOCs</button>
+            <button type="button" class="btn" id="refresh-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>Refresh all</button>
+            <button type="button" class="btn" id="ai-ticket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h4"/></svg>Ticket</button>
+          </div>
+        </div>
+        <div class="side-block side-verdict">
+          <p class="section-label">Your call</p>
+          <div id="analyst" class="case-strip hidden" role="group" aria-label="Analyst verdict and note">
+            <select id="av-verdict" class="verdict-select" aria-label="Analyst verdict" disabled>
+              <option value="">Set a verdict…</option>
+              <option value="escalated">Escalated</option>
+              <option value="false_positive">False positive</option>
+              <option value="benign">Benign</option>
+              <option value="monitoring">Monitoring</option>
+            </select>
+            <input type="text" id="av-note" placeholder="Note for this indicator" aria-label="Analyst note" maxlength="500" disabled>
+          </div>
+          <div id="av-history" class="av-history"></div>
+        </div>
+        <div id="link-only" class="side-block link-rail hidden" aria-label="Query in source"></div>
+      </aside>
     </div>
   </div>
 {% endblock %}
