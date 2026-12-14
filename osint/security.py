@@ -10,7 +10,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from osint.config import STRICT_HOSTS, session_secret
+from osint.config import ALLOW_EXTENSIONS, STRICT_HOSTS, session_secret
 
 SAFE_HOSTS = {
     "127.0.0.1",
@@ -52,11 +52,18 @@ def host_allowed(host: str) -> bool:
     return not STRICT_HOSTS
 
 
+EXTENSION_SCHEMES = ("chrome-extension", "moz-extension")
+
+
 def origin_ok(request: Request) -> bool:
     origin = request.headers.get("origin")
     if not origin:
         return True
     parsed = urlparse(origin)
+    if parsed.scheme in EXTENSION_SCHEMES:
+        # Only installed extensions with host permission for this desk can send this origin.
+        # CSRF is still checked after this for every /api/ write.
+        return ALLOW_EXTENSIONS and bool(parsed.hostname)
     return host_allowed(parsed.hostname or "")
 
 

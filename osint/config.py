@@ -44,6 +44,10 @@ SESSION_SECRET_PATH = DATA_DIR / "session.secret"
 # Host header policy. Strict by default: only localhost and known hosted-preview
 # suffixes (see osint.security). Set OSINT_STRICT_HOSTS=0 to accept any Host header.
 STRICT_HOSTS = os.environ.get("OSINT_STRICT_HOSTS", "1").lower() in {"1", "true", "yes"}
+# Browser-extension pages (chrome-extension://, moz-extension://) may call the API. They still
+# need the session cookie and X-CSRF-Token; a web page can never send these origins.
+# Set OSINT_ALLOW_EXTENSIONS=0 to refuse them.
+ALLOW_EXTENSIONS = os.environ.get("OSINT_ALLOW_EXTENSIONS", "1").lower() in {"1", "true", "yes"}
 
 
 def ensure_data_dir() -> None:

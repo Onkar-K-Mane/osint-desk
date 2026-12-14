@@ -707,6 +707,36 @@ def create_app() -> FastAPI:
     async def healthz() -> JSONResponse:
         return JSONResponse({"ok": True, "name": APP_NAME, "version": APP_VERSION})
 
+    @app.get("/api/session")
+    async def api_session(request: Request) -> JSONResponse:
+        """CSRF token for the browser extension. No CORS headers are sent, so a web page on
+        another origin cannot read this; only same-origin pages and extensions with host
+        permission for this desk can."""
+        return JSONResponse(
+            {"csrf": csrf_token(request), "name": APP_NAME, "version": APP_VERSION, "ai": ai_settings()["label"]},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/extension.zip")
+    async def extension_zip() -> Response:
+        """The browser extension (extension/), ready to unzip and load unpacked."""
+        import io
+        import zipfile
+
+        ext = Path(__file__).resolve().parent.parent / "extension"
+        if not (ext / "manifest.json").is_file():
+            return JSONResponse({"error": "extension not bundled"}, status_code=404)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            for full in sorted(ext.rglob("*")):
+                if full.is_file() and "__pycache__" not in full.parts:
+                    zf.write(full, ("osint-desk-extension" / full.relative_to(ext)).as_posix())
+        return Response(
+            buf.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": "attachment; filename=osint-desk-extension.zip"},
+        )
+
     @app.get("/download.zip")
     async def download_zip() -> Response:
         """Project snapshot for Colab / local — never includes secrets or history."""
@@ -738,6 +768,11 @@ def create_app() -> FastAPI:
                     if any(part in arc for part in skip_dirs):
                         continue
                     zf.write(full, arc)
+            for dirpath, dirnames, filenames in os.walk(root / "extension"):
+                dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+                for name in filenames:
+                    full = Path(dirpath) / name
+                    zf.write(full, full.relative_to(root).as_posix())
             for dirpath, dirnames, filenames in os.walk(root / "tests"):
                 dirnames[:] = [d for d in dirnames if d != "__pycache__"]
                 for name in filenames:
