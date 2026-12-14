@@ -13,7 +13,7 @@ step, no frontend framework, no accounts, no Redis.
 
 | Area | Files |
 |---|---|
-| Pages + HTTP API | `osint/app.py` (`/`, `/history`, `/graph`, `/providers`, `/ai`, `/maintain`, `/lookup/{id}`, `/healthz`, `/download.zip`, `/api/*`) |
+| Pages + HTTP API | `osint/app.py` (`/`, `/history`, `/graph`, `/providers`, `/ai`, `/maintain`, `/lookup/{id}`, `/healthz`, `/download.zip`, `/extension.zip`, `/api/*`) |
 | Detection | `osint/detect.py` (`classify_one`, `extract_indicators`), `defang.py`, `psl.py`, `hunt.py` |
 | Policy | `osint/policy.py` (reserved-IP hard block) |
 | Fan-out | `osint/orchestrator.py`, `registry.py`, `bus.py`, `rate_limit.py`, `ttl.py` |
@@ -22,6 +22,7 @@ step, no frontend framework, no accounts, no Redis.
 | AI | `osint/ai.py` (chat, extract, assess, ticket, explain) |
 | Storage | `osint/db.py`; secrets in `secrets.env` |
 | Security | `osint/security.py` (Host/Origin checks, CSRF, headers, CSP) |
+| Browser extension | `extension/` (MV3 thin client of the desk API: popup, context menus, omnibox; see `extension/README.md`) |
 | UI | `osint/templates/`, `osint/static/js/app.js` (investigate/stream/cards), `osint/static/js/ux.js` (palette, help, density, report export, connection banner, drafts), `osint/static/js/boot.js` (theme/density before paint), `osint/static/css/app.css` |
 
 ## Sources
@@ -44,6 +45,10 @@ headers on all `/api/` writes; not for the public internet without access contro
 - Colab reserves port 8080 for its own server. The notebook's start cell scans from 8000
   (or `OSINT_PORT`), checks ports on `0.0.0.0` (the address it binds), reuses a running desk
   only if `/healthz` names OSINT Desk, and raises the uvicorn error if startup fails.
+- Browser extension: `GET /api/session` returns the CSRF token (no CORS headers, so other
+  sites cannot read it). `origin_ok` accepts `chrome-extension://` and `moz-extension://`
+  origins unless `OSINT_ALLOW_EXTENSIONS=0`; the CSRF token is still required on every
+  `/api/` write. `lib/ioc.js` mirrors `app.js` display rules (checked by tests).
 - CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; ...`.
   No third-party scripts are loaded.
 
@@ -78,10 +83,14 @@ headers on all `/api/` writes; not for the public internet without access contro
 
 ## Tests
 `pytest -q` runs unit tests, UI contract tests (`tests/test_ui.py`) and, when Playwright and
-Chromium are installed, browser tests (`tests/test_e2e_ui.py`, offline, reserved-IP lookups).
+Chromium are installed, browser tests (`tests/test_e2e_ui.py`, offline, reserved-IP lookups) and extension tests
+(`tests/test_extension.py` always; `tests/test_e2e_extension.py` loads the extension in
+Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Browser extension (`extension/`), `GET /api/session`, `GET /extension.zip`,
+  `OSINT_ALLOW_EXTENSIONS`.
 - UI makeover: new tokens and shell, two-column results with a pinned case-tools panel,
   recent-investigations list, restyled History/Providers/AI/Maintain/Graph. Cards flip only
   from Explain. Graph "recent indicators" chips are now defanged (hard rule 11).

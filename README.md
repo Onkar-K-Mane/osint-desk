@@ -11,7 +11,7 @@ pip install -r requirements.txt
 python3 run_local.py          # http://127.0.0.1:8080
 pytest -q
 
-# optional browser tests (palette, streaming, export, restart repaint, phone layout)
+# optional browser tests (palette, streaming, export, restart repaint, phone layout, extension)
 pip install -r requirements-dev.txt && python3 -m playwright install chromium
 ```
 
@@ -44,6 +44,16 @@ link-only sources. Below 1180px they stack: decision, case tools, then the cards
 **Explain** on a card or on the decision flips it to the configured AI's explanation;
 clicking card text never does that, so values can be selected and copied safely.
 
+## Browser extension
+
+`extension/` is a Manifest V3 extension (Chrome, Edge, Firefox 121+) that puts the desk in
+the toolbar: a lookup popup (`Alt+Shift+O`, pre-filled with the page selection),
+**right-click → Look up in OSINT Desk** on selected text, links or the page, and an `osint`
+address-bar keyword. It shows the extracted tray, the decision card, per-source rows with
+AI Explain, link-only sources, and your verdict. It talks only to your desk; the desk does
+every lookup. Load `extension/` unpacked, or download it from the running desk at
+`/extension.zip`. See [`extension/README.md`](extension/README.md).
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -52,6 +62,7 @@ clicking card text never does that, so values can be selected and copied safely.
 | `OSINT_PORT` | `8080` | port |
 | `OSINT_DATA_DIR` | `data/app` | SQLite, `secrets.env`, `session.secret`, `ai.json` |
 | `OSINT_STRICT_HOSTS` | `1` (`0` via `run.py`/`startup.sh`/Colab) | `1` accepts only localhost and known preview suffixes; `0` accepts any Host |
+| `OSINT_ALLOW_EXTENSIONS` | `1` | `1` lets the browser extension's origin (`chrome-extension://`, `moz-extension://`) write to `/api/`, still with the CSRF token; `0` refuses it |
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
 
