@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSINT Desk extension · Settings</title>
+  <link rel="stylesheet" href="ext.css">
+</head>
+<body class="options">
+  <main class="opt-wrap">
+    <header class="opt-head">
+      <img src="icons/icon48.png" alt="" width="40" height="40">
+      <div>
+        <h1>OSINT Desk extension</h1>
+        <p class="muted">Look up indicators in your own desk from any page. The extension only talks to the desk you set here; the desk does all lookups, policy and AI.</p>
+      </div>
+    </header>
+
+    <section class="panel">
+      <h2>Your desk</h2>
+      <form id="opt-form" class="opt-form">
+        <label for="server">Desk address</label>
+        <div class="row">
+          <input id="server" type="url" spellcheck="false" placeholder="http://127.0.0.1:8080" required>
+          <button id="save" class="btn primary" type="submit">Save &amp; test</button>
+          <button id="find" class="btn" type="button">Find automatically</button>
+        </div>
+        <p class="muted small">Local desks (127.0.0.1, localhost) work out of the box. Any other address asks your browser for permission to reach that one site.</p>
+        <div id="status" class="notice hidden" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Defaults</h2>
+      <label class="check"><input type="checkbox" id="use-ai"> Use AI extraction for pasted text <span class="muted small">(each AI-found indicator is still checked by the desk)</span></label>
+    </section>
+
+    <section class="panel">
+      <h2>How to use it</h2>
+      <ul class="how">
+        <li><strong>Popup:</strong> click the toolbar icon or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>. Selected text on the page is filled in for you.</li>
+        <li><strong>Right-click:</strong> select an IP, domain, hash or a whole alert and choose <em>Look up in OSINT Desk</em>. Links and the current page's domain work too.</li>
+        <li><strong>Address bar:</strong> type <kbd>osint</kbd>, a space, then the indicator.</li>
+      </ul>
+      <p class="muted small">Values are shown and copied defanged. Private and reserved IPs never leave your machine; the desk blocks them. The desk has no login: keep it on your own machine or behind access control.</p>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

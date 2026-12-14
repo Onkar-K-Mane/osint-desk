@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSINT Desk lookup</title>
+  <link rel="stylesheet" href="ext.css">
+</head>
+<body class="popup">
+  <header class="top">
+    <img src="icons/icon32.png" alt="" width="20" height="20">
+    <strong class="brand">OSINT Desk</strong>
+    <span id="conn" class="conn" role="status" aria-live="polite"><span class="dot"></span><span class="conn-text">Connecting…</span></span>
+    <span class="spacer"></span>
+    <button id="open-desk" class="icon-btn" type="button" title="Open the full desk" aria-label="Open the full desk">↗</button>
+    <button id="open-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <form id="lookup-form" class="composer" autocomplete="off">
+    <label for="q" class="sr-only">Indicator or alert text</label>
+    <textarea id="q" rows="2" spellcheck="false" placeholder="IP, domain, URL, hash, email — or paste a whole alert"></textarea>
+    <div class="composer-row">
+      <label class="check" title="Ask the configured AI to find more indicators. Each one is still checked by the desk.">
+        <input type="checkbox" id="use-ai"> AI extract
+      </label>
+      <span class="hint">Enter to look up · Shift+Enter new line</span>
+      <button id="run" class="btn primary" type="submit">Look up</button>
+    </div>
+  </form>
+
+  <div id="notice" class="notice hidden" role="alert"></div>
+
+  <section id="tray" class="tray hidden" aria-label="Extracted indicators">
+    <p class="label">Extracted <span id="tray-count"></span></p>
+    <div id="tray-chips" class="chips" role="tablist"></div>
+  </section>
+
+  <main id="result" class="result hidden" aria-live="polite"></main>
+
+  <section id="recent" class="recent hidden" aria-label="Recent lookups">
+    <p class="label">Recent in your desk</p>
+    <div id="recent-list"></div>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
