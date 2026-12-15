@@ -559,7 +559,7 @@ def create_app() -> FastAPI:
             if not value.strip():
                 continue
             try:
-                added.append(known_good.add_entry(value, note))
+                added.append(known_good.add_entry(value, note, body.get("category")))
             except known_good.KnownGoodError as exc:
                 errors.append({"value": value.strip()[:200], "error": str(exc)})
         status = 400 if errors and not added else 200

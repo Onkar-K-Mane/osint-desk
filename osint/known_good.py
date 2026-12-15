@@ -16,6 +16,9 @@ from osint.db import get_conn, init_db
 from osint.models import Indicator, IndicatorType, iso, utcnow
 
 KINDS = ("domain", "ip", "cidr", "hash", "email")
+# What the entry is to the organisation. "ours": our own domains, IP ranges and assets;
+# "approved": an approved vendor, SaaS app or partner; "trusted": anything else known good.
+CATEGORIES = {"ours": "Ours", "approved": "Approved app or vendor", "trusted": "Known good"}
 MAX_ENTRIES = 5000
 MIN_V4_PREFIX, MIN_V6_PREFIX = 8, 24
 
@@ -40,8 +43,17 @@ class KnownGoodError(Exception):
 
 def ensure_schema() -> None:
     init_db()
-    get_conn().executescript(SCHEMA)
-    get_conn().commit()
+    c = get_conn()
+    c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(known_good)").fetchall()}
+    if "category" not in cols:  # added after the first release of the list
+        c.execute("ALTER TABLE known_good ADD COLUMN category TEXT NOT NULL DEFAULT 'trusted'")
+    c.commit()
+
+
+def normalize_category(raw: Any) -> str:
+    value = str(raw or "").strip().lower()
+    return value if value in CATEGORIES else "trusted"
 
 
 def parse_entry(raw: str) -> tuple[str, str]:
@@ -97,17 +109,19 @@ def list_entries() -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-def add_entry(raw: str, note: str = "") -> dict[str, Any]:
+def add_entry(raw: str, note: str = "", category: str | None = None) -> dict[str, Any]:
     kind, value = parse_entry(raw)
     ensure_schema()
     c = get_conn()
     if c.execute("SELECT COUNT(*) FROM known_good").fetchone()[0] >= MAX_ENTRIES:
         raise KnownGoodError(f"The list is limited to {MAX_ENTRIES} entries.")
     note = " ".join(str(note or "").split())[:200]
+    # A re-add keeps the existing category unless one is given.
     c.execute(
-        "INSERT INTO known_good(kind, value, note, created_at) VALUES (?,?,?,?) "
-        "ON CONFLICT(kind, value) DO UPDATE SET note=CASE WHEN excluded.note != '' THEN excluded.note ELSE note END",
-        (kind, value, note, iso(utcnow())),
+        "INSERT INTO known_good(kind, value, note, created_at, category) VALUES (?,?,?,?,?) "
+        "ON CONFLICT(kind, value) DO UPDATE SET note=CASE WHEN excluded.note != '' THEN excluded.note ELSE note END"
+        + (", category=excluded.category" if category is not None else ""),
+        (kind, value, note, iso(utcnow()), normalize_category(category)),
     )
     c.commit()
     _changed()
@@ -196,6 +210,10 @@ def match(ind: Indicator) -> dict[str, Any] | None:
     if ind.type == IndicatorType.EMAIL:
         return index["email"].get(ind.value.lower()) or (_match_host(ind.email_domain, index) if ind.email_domain else None)
     return None
+
+
+def category_label(entry: dict[str, Any]) -> str:
+    return CATEGORIES.get(entry.get("category") or "trusted", CATEGORIES["trusted"])
 
 
 def describe(entry: dict[str, Any]) -> str:
