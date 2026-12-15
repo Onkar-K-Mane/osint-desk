@@ -62,9 +62,23 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 | `OSINT_PORT` | `8080` | port |
 | `OSINT_DATA_DIR` | `data/app` | SQLite, `secrets.env`, `session.secret`, `ai.json` |
 | `OSINT_STRICT_HOSTS` | `1` (`0` via `run.py`/`startup.sh`/Colab) | `1` accepts only localhost and known preview suffixes; `0` accepts any Host |
+| `OSINT_ACCESS_KEY` | unset | optional access passphrase (see below); usually set from **Maintain**, stored in `secrets.env` |
 | `OSINT_ALLOW_EXTENSIONS` | `1` | `1` lets the browser extension's origin (`chrome-extension://`, `moz-extension://`) write to `/api/`, still with the CSRF token; `0` refuses it |
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
+
+### Access passphrase (for tunnels and proxies)
+
+The desk has no accounts and is meant for your own machine. If you reach it through a
+tunnel (e.g. a Cloudflare quick tunnel from Colab), set an **access passphrase** on the
+**Maintain** page (at least 12 characters). Then every page and API call needs it:
+browsers sign in once at `/login` (a signed, `HttpOnly`, `SameSite=Lax` cookie for 14 days,
+`Secure` over HTTPS), and the browser extension sends it from its settings as
+`X-Access-Key`. Only `/login`, `/healthz` (name and version) and static files stay open.
+Ten wrong passphrases from one client in 10 minutes are refused with 429. Changing the
+passphrase signs every browser out. With no passphrase set, nothing changes; a desk
+opened on a non-local address shows a warning until you set one. This is one shared
+secret, not user accounts; it does not make the desk safe to publish widely.
 
 ## Sources
 

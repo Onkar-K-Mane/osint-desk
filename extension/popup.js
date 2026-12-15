@@ -73,7 +73,7 @@ function setConn(ok, text) {
 async function connect() {
   state.settings = await loadSettings();
   $("#use-ai").checked = !!state.settings.useAi;
-  state.desk = new Desk(state.settings.server);
+  state.desk = new Desk(state.settings.server, state.settings.accessKey);
   try {
     const info = await state.desk.connect();
     setConn(true, "v" + info.version);
@@ -104,6 +104,8 @@ function handleError(e) {
       { label: "Find my desk", run: findDesk },
       { label: "Settings", run: () => chrome.runtime.openOptionsPage() },
     ]);
+  } else if (e.kind === "access") {
+    notice(e.message, "warn", [{ label: "Settings", run: () => chrome.runtime.openOptionsPage() }]);
   } else {
     notice(e.message, "bad");
   }

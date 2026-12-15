@@ -26,6 +26,9 @@
           <button id="find" class="btn" type="button">Find automatically</button>
         </div>
         <p class="muted small">Local desks (127.0.0.1, localhost) work out of the box. Any other address asks your browser for permission to reach that one site.</p>
+        <label for="access-key">Access passphrase <span class="muted small">(only if the desk has one, set on its Maintain page)</span></label>
+        <input id="access-key" type="password" autocomplete="off" spellcheck="false" placeholder="Leave empty for a desk without a passphrase">
+        <p class="muted small">Kept in this browser's extension storage and sent only to the desk above.</p>
         <div id="status" class="notice hidden" role="status" aria-live="polite"></div>
       </form>
     </section>
@@ -42,7 +45,7 @@
         <li><strong>Right-click:</strong> select an IP, domain, hash or a whole alert and choose <em>Look up in OSINT Desk</em>. Links and the current page's domain work too.</li>
         <li><strong>Address bar:</strong> type <kbd>osint</kbd>, a space, then the indicator.</li>
       </ul>
-      <p class="muted small">Values are shown and copied defanged. Private and reserved IPs never leave your machine; the desk blocks them. The desk has no login: keep it on your own machine or behind access control.</p>
+      <p class="muted small">Values are shown and copied defanged. Private and reserved IPs never leave your machine; the desk blocks them. Keep the desk on your own machine; if it is reachable through a tunnel, give it an access passphrase.</p>
     </section>
   </main>
   <script type="module" src="options.js"></script>

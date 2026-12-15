@@ -21,7 +21,7 @@ step, no frontend framework, no accounts, no Redis.
 | Providers | `osint/providers/<id>.py` + `sources.yaml` |
 | AI | `osint/ai.py` (chat, extract, assess, ticket, explain) |
 | Storage | `osint/db.py`; secrets in `secrets.env` |
-| Security | `osint/security.py` (Host/Origin checks, CSRF, headers, CSP) |
+| Security | `osint/security.py` (Host/Origin checks, CSRF, headers, CSP), `osint/access.py` (optional access passphrase) |
 | Browser extension | `extension/` (MV3 thin client of the desk API: popup, context menus, omnibox; see `extension/README.md`) |
 | UI | `osint/templates/`, `osint/static/js/app.js` (investigate/stream/cards), `osint/static/js/ux.js` (palette, help, density, report export, connection banner, drafts), `osint/static/js/boot.js` (theme/density before paint), `osint/static/css/app.css` |
 
@@ -49,6 +49,17 @@ headers on all `/api/` writes; not for the public internet without access contro
   sites cannot read it). `origin_ok` accepts `chrome-extension://` and `moz-extension://`
   origins unless `OSINT_ALLOW_EXTENSIONS=0`; the CSRF token is still required on every
   `/api/` write. `lib/ioc.js` mirrors `app.js` display rules (checked by tests).
+- Access passphrase (design decision for hard rule 13, v0.5.x): optional, off unless
+  `OSINT_ACCESS_KEY` is set (Maintain page writes it to `secrets.env`; env also works).
+  When set, `SecurityHeadersMiddleware` refuses every request except `osint.access.OPEN_PATHS`
+  (`/login`, `/healthz`, favicons) and `/static/`: pages get 303 to `/login?next=…`
+  (`safe_next` allows same-site paths only), everything else 401 JSON. Accepted: cookie
+  `osint_access` = HMAC-SHA256(session.secret, passphrase), or header `X-Access-Key`
+  (extension). `FailureLimiter`: 10 wrong guesses per client (`CF-Connecting-IP` or peer) per
+  10 min, then 429, also for a correct header guess; a valid cookie is never blocked.
+  `/login` form carries the CSRF token. Pages on a non-local Host without a passphrase show
+  `.access-warn`. Refusals now carry the same security headers as normal responses.
+  One shared secret, not accounts: still not for wide public exposure.
 - CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; ...`.
   No third-party scripts are loaded.
 
@@ -89,6 +100,9 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Optional access passphrase (`osint/access.py`, `/login`, `/logout`, `/api/access`, Maintain card,
+  exposure warning, extension `X-Access-Key` setting). `run.py` now sets `OSINT_STRICT_HOSTS=0`
+  before importing `osint.config` (it was read too late, so Colab got "invalid host").
 - Browser extension (`extension/`), `GET /api/session`, `GET /extension.zip`,
   `OSINT_ALLOW_EXTENSIONS`.
 - UI makeover: new tokens and shell, two-column results with a pinned case-tools panel,

@@ -46,7 +46,10 @@ What the popup shows (the same rules as the desk):
 Any address other than `127.0.0.1` / `localhost` needs the browser's permission for that
 one site; **Save & test** asks for it. A desk behind a tunnel or the Colab proxy can work if
 your browser can already open it, but the supported setup is a desk on your own machine.
-The desk has no login (see the main README): do not expose it to get the extension working.
+If the desk has an **access passphrase** (set on its Maintain page), enter it under
+**Access passphrase** in the extension's settings; it is sent as `X-Access-Key` on every
+request and kept in the extension's local storage. Give any desk reachable through a
+tunnel a passphrase.
 
 ## Security model
 
@@ -56,6 +59,8 @@ The desk has no login (see the main README): do not expose it to get the extensi
   cannot send those origins, and the CSRF token is still required. Set
   `OSINT_ALLOW_EXTENSIONS=0` on the desk to refuse extensions entirely.
 - `/api/session` sends no CORS headers, so other websites cannot read the token.
+- With an access passphrase, every request also carries `X-Access-Key`; a 401 shows
+  "needs its access passphrase" with a link to Settings.
 - Install-time host access covers only `127.0.0.1` and `localhost`. Pages: `script-src 'self'`,
   no inline scripts, no `innerHTML`; all desk and AI text goes in as text nodes.
 

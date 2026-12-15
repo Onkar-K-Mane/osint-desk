@@ -2,14 +2,14 @@
    The desk owns every decision (detection, policy, sources, AI); this file only moves data.
    Writes carry the session cookie and X-CSRF-Token, exactly like the desk's own pages. */
 
-export const DEFAULTS = { server: "http://127.0.0.1:8080", useAi: false };
+export const DEFAULTS = { server: "http://127.0.0.1:8080", useAi: false, accessKey: "" };
 export const COMMON_PORTS = [8080, 8000, 8081, 8001, 8082];
 
 export class DeskError extends Error {
   constructor(message, { status = 0, kind = "http" } = {}) {
     super(message);
     this.status = status;
-    this.kind = kind; // "offline" | "permission" | "not-desk" | "http"
+    this.kind = kind; // "offline" | "permission" | "not-desk" | "access" | "http"
   }
 }
 
@@ -80,10 +80,18 @@ export async function discover(saved) {
 }
 
 export class Desk {
-  constructor(server) {
+  constructor(server, accessKey) {
     this.server = normalizeServer(server);
+    this.accessKey = String(accessKey || "").trim();
     this.csrf = null;
     this.info = null;
+  }
+
+  /* The desk's optional access passphrase goes in a header on every request. */
+  headers(extra) {
+    const h = Object.assign({}, extra || {});
+    if (this.accessKey) h["X-Access-Key"] = this.accessKey;
+    return h;
   }
 
   url(path) {
@@ -96,9 +104,15 @@ export class Desk {
     }
     let r;
     try {
-      r = await fetch(this.url("/api/session"), { credentials: "include", cache: "no-store" });
+      r = await fetch(this.url("/api/session"), { credentials: "include", cache: "no-store", headers: this.headers() });
     } catch (_) {
       throw new DeskError("No desk answered at " + this.server + ". Is it running?", { kind: "offline" });
+    }
+    if (r.status === 401 || r.status === 429) {
+      const msg = this.accessKey
+        ? "The desk refused the access passphrase. Check it in the extension's settings."
+        : "This desk needs its access passphrase. Enter it in the extension's settings.";
+      throw new DeskError(r.status === 429 ? "Too many wrong passphrases. Wait a few minutes." : msg, { kind: "access", status: r.status });
     }
     if (r.status === 404) {
       const h = await probe(this.server);
@@ -115,7 +129,7 @@ export class Desk {
 
   async request(method, path, body) {
     if (!this.csrf && method !== "GET") await this.connect();
-    const opts = { method, credentials: "include", cache: "no-store", headers: {} };
+    const opts = { method, credentials: "include", cache: "no-store", headers: this.headers() };
     if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -131,7 +145,7 @@ export class Desk {
     const data = type.includes("json") ? await r.json().catch(() => ({})) : await r.text();
     if (!r.ok) {
       const msg = (data && data.error) || (typeof data === "string" && data) || "HTTP " + r.status;
-      throw new DeskError(msg, { status: r.status });
+      throw new DeskError(msg, { status: r.status, kind: r.status === 401 ? "access" : "http" });
     }
     return data;
   }
@@ -180,6 +194,7 @@ export class Desk {
       r = await fetch(this.url("/api/lookups/" + encodeURIComponent(lookupId) + "/stream"), {
         credentials: "include",
         cache: "no-store",
+        headers: this.headers(),
         signal,
       });
     } catch (_) {

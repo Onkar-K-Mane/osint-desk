@@ -22,7 +22,8 @@ pytest -q                     # run before and after every change
 Colab: `run.py` or `startup.sh` bind 0.0.0.0:8080. Both call `uvicorn osint.app:app`.
 
 Env: `OSINT_HOST`, `OSINT_PORT` (8080), `OSINT_DATA_DIR` (default `data/app`: SQLite,
-`secrets.env`, `session.secret`, `ai.json`), `OSINT_STRICT_HOSTS`, `OSINT_ALLOW_EXTENSIONS`.
+`secrets.env`, `session.secret`, `ai.json`), `OSINT_STRICT_HOSTS`, `OSINT_ALLOW_EXTENSIONS`,
+`OSINT_ACCESS_KEY` (optional access passphrase, `osint/access.py`).
 
 ## Stack
 FastAPI (one process), SQLite + FTS5 trigram, Jinja2, vanilla JS (`osint/static/js/app.js`)
@@ -72,7 +73,9 @@ Browser extension: `extension/` (thin MV3 client of the API; see `extension/READ
 12. Every POST/PUT/DELETE under `/api/` requires `X-CSRF-Token`. Keep CSRF and the
     security headers (nosniff, X-Frame-Options SAMEORIGIN, no-referrer, self CSP).
 13. Not safe for the public internet without access control. Do not add auth silently;
-    if asked, treat it as a design decision and document it.
+    if asked, treat it as a design decision and document it. The optional access
+    passphrase (`osint/access.py`, documented in `OSINT_DESK_CONTEXT.md`) is that decision:
+    keep it off by default and keep `/login`, `/healthz` and `/static/` the only open paths.
 
 If a task requires breaking a hard rule, stop and ask first.
 
