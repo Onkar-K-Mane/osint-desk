@@ -88,6 +88,16 @@ API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
   malicious or undecided first, select rows (`X` or checkboxes) to set a verdict or add them to
   a case in one go, and the same `J`/`K`/`E`/`F`/`B`/`M` keys with auto-advance.
 
+### Domain and certificate age
+
+The decision card shows how old the domain registration is (RDAP) and when its first
+certificate appeared (crt.sh), each named by source; under 30 days is marked
+**⚠ Newly registered**. RDAP now queries the registered domain, so `login.evil.com` gets
+`evil.com`'s record. RDAP adds the tags `newly-registered` (< 30 days) or `young-domain`
+(< 180 days); crt.sh adds `new-certificate-history`. Bulk import shows the registration age under
+each indicator (also for URLs, via their host), can sort **Youngest domain first**, and the CSV
+gains `domain_registered`.
+
 ### Phishing email (.eml)
 
 On Investigate, press **Email (.eml)** or drop an `.eml` file on the input box. The desk parses

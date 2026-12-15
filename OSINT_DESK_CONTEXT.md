@@ -112,6 +112,14 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Age signals: `osint/age.py`; RDAP queries the registrable domain and puts Registered / Domain
+  age / Last changed / Registered domain first, tags newly-registered (<30 d) or young-domain
+  (<180 d); crt.sh adds First certificate / Certificate history and new-certificate-history.
+  Decision card "age" rows (attributed, computed client-side from the dates); batch items carry
+  `registered` / `domain_age_days` (own lookup or domain child), sort "youngest", CSV column.
+- Triage keys are queued (`queueTriage`, bulk `chain`) and wait for the next IOC to load, so
+  rapid keypresses are never dropped.
+- Extension e2e fixture waits for the install-opened options tab instead of racing it.
 - Phishing email: `osint/eml.py` (stdlib `email`, 10 MB cap, not stored) → labelled indicators
   via `classify_one`; global IPv4 only (internal hops dropped, IPv6 listed as facts, rule 5);
   `unwrap()` for Safe Links, Proofpoint v2/v3, Google redirects; attachments hashed (inline
