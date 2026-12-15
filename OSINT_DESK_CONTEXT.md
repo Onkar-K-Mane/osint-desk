@@ -112,6 +112,12 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Exports: `osint/exports.py` builds per-indicator rows (analyst call + per-source malicious /
+  suspicious hits from the latest non-child lookup, or the batch's own lookup). Ticket text
+  (jira / text) is defanged; MISP event JSON and block lists carry live values and are served
+  only as attachments (rule 11 covers display and copy; these are machine input). Block lists
+  never include known-good, non-global IPs, benign or false-positive. UI: `.export-menu` on
+  case and batch pages (`initExports`), Escape and outside click close it.
 - Watch open cases: `osint/watch.py` (tables watch_state, watch_changes created on demand),
   LookupTrigger.WATCH, hourly scheduler started at app startup (first tick after 5 min) that
   re-checks open-case indicators older than OSINT_WATCH_HOURS (24; 0 = off; db_meta

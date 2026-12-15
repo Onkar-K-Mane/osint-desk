@@ -121,6 +121,25 @@ line in the seen-before banner, and a lightweight lookup that skips keyed and qu
 you run a full lookup. Reserved addresses are still blocked first; public suffixes such as
 `co.uk` are refused.
 
+### Exports
+
+Every case and every bulk import has an **Export** menu:
+
+- **Copy for Jira** (wiki-markup table) and **Copy for ServiceNow / plain** put ticket text on the
+  clipboard: counts by your call, then each indicator (defanged), your call, and what each named
+  source flagged. Notes are included for cases.
+- **Download MISP event JSON** (import with "Add event from JSON"): TLP tag of your choice,
+  distribution "your organisation only", unpublished. `to_ids` is set only for indicators you
+  escalated, and each attribute's comment says which sources flagged it.
+- **Download block list**: from what you escalated (optionally plus monitoring), all types with
+  `# ip` headers or a bare list for one type. Known-good entries, non-global IPs and anything you
+  marked benign or false positive are always left out.
+
+MISP files and block lists contain **live values**, because a firewall, EDR or MISP can't match
+`evil[.]com`. That's why they are file downloads only and never shown on the page or copied.
+API: `GET /api/cases/{id}/export` and `GET /api/batches/{id}/export` with
+`format=jira|text|misp|blocklist`, `tlp=`, `verdicts=escalated,monitoring`, `type=ip|domain|url|hash`.
+
 ### Watch open cases
 
 Indicators in **open** cases are re-checked every 24 h (`OSINT_WATCH_HOURS`; switch it off on the
