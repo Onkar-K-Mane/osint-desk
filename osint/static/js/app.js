@@ -1060,6 +1060,9 @@
       finished = true;
       es.close();
       clearPending(grid);
+      state.finishedLookups = state.finishedLookups || new Set();
+      state.finishedLookups.add(lookupId);
+      if (lookupId === state.focusLookup) suggestionFocusChanged(lookupId, true);
       notifyStream("open", lookupId);
       if (!(state.results[lookupId] || []).length) hydrate();
     });
@@ -1133,6 +1136,7 @@
   function focusLookup(lu) {
     state.current = lu.lookup_id;
     state.focusLookup = lu.lookup_id;
+    suggestionFocusChanged(lu.lookup_id, !!(state.finishedLookups && state.finishedLookups.has(lu.lookup_id)));
     $$(".ioc-chip").forEach((c) => c.classList.toggle("on", c.getAttribute("data-lookup") === lu.lookup_id));
     const focus = $("#analyst-focus");
     if (focus) focus.textContent = lu.type + "  " + defang(lu.value);
@@ -1925,6 +1929,65 @@
     $("#case-pick").addEventListener("change", addToCase);
   }
 
+  // ---- AI triage suggestion: opt-in, labelled, never applied ----
+  const SUGGEST_TEXT = { escalated: ["Escalate", "E"], monitoring: ["Monitor", "M"], benign: ["Benign", "B"], false_positive: ["False positive", "F"], undecided: ["No suggestion: sources are thin or disagree", ""] };
+  function suggestAuto() {
+    const host = $("#ai-suggest-box");
+    return !!(host && host.getAttribute("data-auto") === "1");
+  }
+  function renderSuggestion(sug, err) {
+    const host = $("#ai-suggest-box");
+    if (!host) return;
+    const body = $("#ai-suggest-body");
+    body.textContent = "";
+    host.classList.remove("hidden");
+    if (err) {
+      body.appendChild(el("p", { class: "hint", text: err }));
+      return;
+    }
+    if (!sug) {
+      body.appendChild(el("p", { class: "hint", text: "Asking " + aiLabel() + "…" }));
+      return;
+    }
+    const [label, key] = SUGGEST_TEXT[sug.call] || SUGGEST_TEXT.undecided;
+    const line = el("p", { class: "sug-call" }, el("strong", { text: label }), sug.call !== "undecided" ? el("span", { class: "hint", text: " · " + sug.confidence + " confidence" }) : null);
+    body.appendChild(line);
+    if (key) body.appendChild(el("p", { class: "hint" }, "Agree? Press ", el("kbd", { text: key }), ". Nothing is applied for you."));
+    if (sug.reasons && sug.reasons.length) {
+      const ul = el("ul", { class: "sug-reasons" });
+      sug.reasons.forEach((r) => ul.appendChild(el("li", {}, el("span", { class: "k", text: r.source + ": " }), r.says)));
+      body.appendChild(ul);
+    }
+    if (sug.conflicts && sug.conflicts.length) body.appendChild(el("p", { class: "sug-conflict", text: "⚠ Conflicts with: " + sug.conflicts.join(", ") }));
+    if (sug.dropped) body.appendChild(el("p", { class: "hint", text: sug.dropped + " reason(s) dropped: they didn't name a source in this lookup." }));
+    if (sug.next_step) body.appendChild(el("p", { class: "hint", text: "Next step: " + sug.next_step }));
+  }
+  async function loadSuggestion(lookupId, force) {
+    if (!lookupId) return;
+    state.suggestFor = lookupId;
+    renderSuggestion(null);
+    try {
+      const d = await api("/api/ai/suggest", { method: "POST", json: { lookup_id: lookupId, force: !!force } });
+      if (state.suggestFor === lookupId) renderSuggestion(d.suggestion);
+    } catch (e) {
+      if (state.suggestFor === lookupId) renderSuggestion(null, e.message);
+    }
+  }
+  function initSuggest() {
+    const btn = $("#ai-suggest-btn");
+    btn && btn.addEventListener("click", () => loadSuggestion(state.focusLookup, true));
+  }
+  function suggestionFocusChanged(lookupId, finished) {
+    const host = $("#ai-suggest-box");
+    if (!host) return;
+    host.classList.remove("hidden");
+    if (state.suggestFor !== lookupId) {
+      state.suggestFor = null;
+      $("#ai-suggest-body").textContent = "";
+    }
+    if (suggestAuto() && finished) loadSuggestion(lookupId, false);
+  }
+
   // ---- Exports: ticket text is copied (defanged); MISP / block lists are file downloads only ----
   function initExports() {
     $$(".export-menu").forEach((menu) => {
@@ -2422,6 +2485,7 @@
         system_prompt: $("#ai-prompt").value,
         temperature: $("#ai-temp").value,
         max_tokens: $("#ai-tokens").value,
+        triage_suggest: $("#ai-suggest") ? $("#ai-suggest").checked : false,
         clear_key: !!($("#ai-clear-key") && $("#ai-clear-key").checked),
       };
       const key = $("#ai-key").value.trim();
@@ -3210,6 +3274,7 @@
     initEmail();
     initCases();
     initExports();
+    initSuggest();
     refreshQuota();
   });
 })();

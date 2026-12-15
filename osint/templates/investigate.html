@@ -122,6 +122,14 @@
             <input type="text" id="av-note" placeholder="Note for this indicator" aria-label="Analyst note" maxlength="500" disabled>
           </div>
           <p class="triage-keys tos" aria-hidden="true"><kbd>E</kbd> escalate · <kbd>F</kbd> false positive · <kbd>B</kbd> benign · <kbd>M</kbd> monitor · <kbd>J</kbd>/<kbd>K</kbd> next/previous</p>
+          <div id="ai-suggest-box" class="ai-suggest hidden" data-auto="{{ '1' if ai_suggest else '0' }}" aria-live="polite">
+            <div class="ai-suggest-head">
+              <span class="sum-kicker">✦ {{ ai_label }} suggests</span>
+              <button type="button" class="btn btn-sm btn-ghost" id="ai-suggest-btn" title="Ask the AI for a suggested call (one request)">{{ 'Ask again' if ai_suggest else 'Suggest a call (AI)' }}</button>
+            </div>
+            <div id="ai-suggest-body"></div>
+            <p class="back-hint">AI output is untrusted. Check each reason against its source card.</p>
+          </div>
           <div id="av-history" class="av-history"></div>
           <div id="ind-org" class="ind-org hidden">
             <label class="field"><span>Tags</span><input type="text" id="ind-tags" placeholder="phishing, apt-29 — Enter to save" maxlength="600" autocomplete="off" spellcheck="false"></label>
