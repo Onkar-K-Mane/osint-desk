@@ -542,6 +542,20 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": "No such entry."}, status_code=404)
         return JSONResponse({"ok": True, "entries": known_good.list_entries()})
 
+    @app.post("/api/eml")
+    async def api_eml(request: Request) -> JSONResponse:
+        """Parse an uploaded .eml (base64) into labelled indicators. Nothing is stored."""
+        from osint import eml
+
+        body = await _json_or_form(request)
+        data = str(body.get("data") or "")
+        if len(data) > eml.MAX_BYTES * 4 // 3 + 1024:
+            return JSONResponse({"error": "That email is larger than 10 MB."}, status_code=400)
+        try:
+            return JSONResponse(eml.parse_eml(eml.decode_upload(data)))
+        except eml.EmlError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
     @app.get("/api/tags")
     async def api_tags() -> JSONResponse:
         return JSONResponse({"tags": cases_mod.all_tags()})
@@ -573,6 +587,11 @@ def create_app() -> FastAPI:
             ind_id = body.get("indicator_id")
             if ind_id is not None:
                 case = cases_mod.add_indicator(case["id"], indicator_id=int(ind_id))
+            for value in (body.get("values") or [])[: triage.MAX_BULK]:
+                try:
+                    case = cases_mod.add_indicator(case["id"], value=str(value))
+                except cases_mod.CaseError:
+                    pass  # skip anything classify_one rejects
         except (cases_mod.CaseError, ValueError) as exc:
             return case_error(exc)
         return JSONResponse(case | {"url": f"/cases/{case['id']}"})

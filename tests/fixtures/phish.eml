@@ -1,0 +1,44 @@
+Return-Path: <bounce@mailer-x.example-bulk.net>
+Received: from mx.victim-corp.com (10.1.2.3) by mbx01.victim-corp.com (10.1.2.4); Mon, 14 Dec 2026 09:12:03 +0000
+Received: from mail.attacker-host.net (mail.attacker-host.net [45.33.32.156]) by mx.victim-corp.com with ESMTPS; Mon, 14 Dec 2026 09:12:01 +0000
+Received: from [IPv6:2001:db8::5] by mail.attacker-host.net; Mon, 14 Dec 2026 09:11:59 +0000
+Authentication-Results: mx.victim-corp.com; spf=fail smtp.mailfrom=example-bulk.net; dkim=none; dmarc=fail header.from=paypa1-secure.com
+From: "PayPal Security" <security@paypa1-secure.com>
+Reply-To: helpdesk@collect-replies.org
+To: alice@victim-corp.com
+Subject: Action required: confirm your account
+Date: Mon, 14 Dec 2026 09:11:58 +0000
+Message-ID: <abc123@paypa1-secure.com>
+X-Originating-IP: 1.0.0.1
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUND"
+
+--BOUND
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset=utf-8
+
+Please confirm at https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Flogin.paypa1-secure.com%2Fverify%3Fid%3D7&data=05 now.
+
+--ALT
+Content-Type: text/html; charset=utf-8
+
+<html><body><a href="https://urldefense.com/v3/__https://cdn.evil-files.example-host.org/invoice.zip__;!!abc$">Invoice</a>
+<img src="https://tracker.mailer-x.example-bulk.net/p.gif"></body></html>
+
+--ALT--
+
+--BOUND
+Content-Type: application/octet-stream; name="invoice.html"
+Content-Disposition: attachment; filename="invoice.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+cGhpc2g8L2h0bWw+
+--BOUND
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-ID: <logo>
+
+iVBORw0KGgo=
+--BOUND--
