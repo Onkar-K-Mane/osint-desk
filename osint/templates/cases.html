@@ -17,6 +17,10 @@
     </div>
     <p id="case-out" class="tos" role="status" aria-live="polite"></p>
   </section>
+  <div class="watch-bar">
+    <label class="chk"><input type="checkbox" id="watch-toggle" {{ 'checked' if watch_on else '' }} {{ 'disabled' if not watch_hours else '' }}> Watch open cases: re-check their indicators every {{ (watch_hours or 24) | int }} h and flag sources whose answer changed</label>
+    {% if not watch_hours %}<span class="hint">Off: OSINT_WATCH_HOURS=0</span>{% endif %}
+  </div>
   <form class="search case-filter" method="get" action="/cases">
     <input type="search" name="q" value="{{ q }}" placeholder="Search titles and notes" aria-label="Search cases" autocomplete="off">
     <select name="status" class="btn" aria-label="Status">
@@ -40,7 +44,7 @@
       <a class="hist case-row{{ ' closed' if c.status == 'closed' else '' }}" href="/cases/{{ c.id }}">
         <span class="t case-status-{{ c.status }}">{{ c.status }}</span>
         <span class="v case-title">{{ c.title }}{% for t in c.tags %} <span class="tag-chip">#{{ t }}</span>{% endfor %}</span>
-        <span class="meta">{{ c.indicator_count }} indicator{{ '' if c.indicator_count == 1 else 's' }} · <time datetime="{{ c.updated_at }}" title="{{ c.updated_at | short_dt }}">{{ c.updated_at | short_dt }}</time></span>
+        <span class="meta">{% if unseen.get(c.id) %}<span class="change-badge">● {{ unseen[c.id] }} change{{ '' if unseen[c.id] == 1 else 's' }}</span> · {% endif %}{{ c.indicator_count }} indicator{{ '' if c.indicator_count == 1 else 's' }} · <time datetime="{{ c.updated_at }}" title="{{ c.updated_at | short_dt }}">{{ c.updated_at | short_dt }}</time></span>
       </a>
     {% endfor %}
   </div>
@@ -77,6 +81,15 @@
             <tbody id="cd-rows"></tbody>
           </table>
         </div>
+      </section>
+      <section class="card case-block case-changes" aria-labelledby="cch-h">
+        <h3 id="cch-h">Changes <span class="tos" id="cd-checked">{% if last_checked %}last checked <time datetime="{{ last_checked }}">{{ last_checked | short_dt }}</time>{% else %}not checked yet{% endif %}{% if case.status == 'open' and watch_on %} · watched every {{ watch_hours | int }} h{% elif case.status != 'open' %} · closed cases are not watched{% endif %}</span></h3>
+        <div class="composer-actions">
+          <button class="btn" type="button" id="cd-recheck">Re-check now</button>
+          <button class="btn btn-ghost" type="button" id="cd-seen" {{ 'hidden' if not (changes | selectattr('seen', 'equalto', 0) | list) else '' }}>Mark all seen</button>
+        </div>
+        <ul class="change-list" id="cd-changes"></ul>
+        <script type="application/json" id="changes-data">{{ changes | tojson }}</script>
       </section>
       <section class="card case-block" aria-labelledby="cnotes-h">
         <h3 id="cnotes-h">Notes <span id="cd-saved" class="tos" role="status" aria-live="polite"></span></h3>
