@@ -97,6 +97,12 @@
     [["?"], "This help"],
     [["["], "Collapse / expand navigation"],
     [["1", "…", "6"], "Filter extracted IOCs by type"],
+    [["E"], "Your call: escalate, then next undecided IOC"],
+    [["F"], "Your call: false positive, then next"],
+    [["B"], "Your call: benign, then next"],
+    [["M"], "Your call: monitoring, then next"],
+    [["J", "K"], "Next / previous IOC (also rows in bulk import)"],
+    [["X"], "Select row (bulk import)"],
     [["Esc"], "Close dialog or modal"],
     [["Enter"], "Flip focused card (explain with AI)"],
   ];

@@ -1093,20 +1093,153 @@
     const sec = document.getElementById("sec-" + lu.lookup_id);
     if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
     renderLinks(state.results[lu.lookup_id] || []);
-    fetch("/api/lookups/" + lu.lookup_id)
-      .then((r) => r.json())
-      .then((b) => {
-        if (b.indicator) {
+    state.indicatorId = null;
+    renderSeen(null);
+    const load = (tries) =>
+      fetch("/api/lookups/" + lu.lookup_id, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((b) => {
+          if (state.focusLookup !== lu.lookup_id) return; // the analyst moved on
+          if (!b.indicator) {
+            if (tries > 0) setTimeout(() => load(tries - 1), 600); // lookup row not written yet
+            return;
+          }
           state.indicatorId = b.indicator.id;
           renderAnalyst(b.analyst, b.analyst_history);
           renderOrg(b.tags, b.cases);
-        }
-        if (b.results && b.results.length) {
-          state.results[lu.lookup_id] = b.results;
-          renderLinks(b.results);
-        }
-      })
-      .catch(() => {});
+          renderSeen(b.seen);
+          rememberTriage(lu.lookup_id, b.indicator.id, b.analyst);
+          if (b.results && b.results.length) {
+            state.results[lu.lookup_id] = b.results;
+            renderLinks(b.results);
+          }
+        })
+        .catch(() => {});
+    load(8);
+  }
+
+  // ---- Fast triage: seen-before banner, verdict keys, auto-advance ----
+  const VERDICT_KEYS = { e: "escalated", f: "false_positive", b: "benign", m: "monitoring" };
+  const VERDICT_TEXT = { escalated: "Escalated", false_positive: "False positive", benign: "Benign", monitoring: "Monitoring" };
+
+  function renderSeen(seen) {
+    const box = $("#seen-before");
+    if (!box) return;
+    box.textContent = "";
+    box.className = "seen-before hidden";
+    if (!seen || !Object.keys(seen).length) return;
+    box.classList.remove("hidden");
+    if (seen.new) {
+      box.classList.add("is-new");
+      box.appendChild(el("strong", { text: "First time seen." }));
+      box.appendChild(document.createTextNode(" This desk has no earlier lookups, verdicts, cases or tags for it."));
+      return;
+    }
+    box.appendChild(el("strong", { text: "Seen before." }));
+    const p = seen.prior_verdict;
+    if (p) {
+      box.classList.add("v-" + p.verdict);
+      const t = relTime(p.created_at);
+      box.appendChild(document.createTextNode(" You marked it "));
+      box.appendChild(el("span", { class: "seen-verdict", text: VERDICT_TEXT[p.verdict] || p.verdict }));
+      box.appendChild(document.createTextNode((t.label ? " " + t.label : "") + (p.note ? " — “" + p.note + "”" : "") + "."));
+    }
+    if (seen.earlier_lookups) {
+      const first = relTime(seen.first_seen);
+      box.appendChild(document.createTextNode(" Looked up " + seen.earlier_lookups + " time" + (seen.earlier_lookups === 1 ? "" : "s") + " before" + (first.label ? ", first " + first.label : "") + "."));
+    }
+    if (seen.cases && seen.cases.length) {
+      box.appendChild(document.createTextNode(" In case "));
+      seen.cases.forEach((c, i) => {
+        if (i) box.appendChild(document.createTextNode(", "));
+        box.appendChild(el("a", { href: "/cases/" + c.id, text: c.title + (c.status === "closed" ? " (closed)" : "") }));
+      });
+      box.appendChild(document.createTextNode("."));
+    }
+    (seen.tags || []).forEach((t) => box.append(" ", el("span", { class: "tag-chip", text: "#" + t })));
+  }
+
+  function rememberTriage(lookupId, indicatorId, verdict) {
+    state.triage = state.triage || {};
+    state.triage[lookupId] = { indicator_id: indicatorId, verdict: verdict || null };
+    paintChipVerdict(lookupId);
+  }
+
+  function paintChipVerdict(lookupId) {
+    const chip = document.querySelector('.ioc-chip[data-lookup="' + lookupId + '"]');
+    const t = state.triage && state.triage[lookupId];
+    if (!chip || !t) return;
+    let mark = chip.querySelector(".chip-verdict");
+    const v = t.verdict && t.verdict.verdict;
+    if (!v) {
+      if (mark) mark.remove();
+      chip.removeAttribute("data-verdict");
+      return;
+    }
+    if (!mark) {
+      mark = el("span", { class: "chip-verdict" });
+      chip.insertBefore(mark, chip.querySelector(".icon-btn"));
+    }
+    chip.setAttribute("data-verdict", v);
+    mark.textContent = "✓ " + (VERDICT_TEXT[v] || v);
+  }
+
+  async function loadTriage(lookups, tries) {
+    const ids = (lookups || []).map((l) => l.lookup_id);
+    if (!ids.length) return;
+    try {
+      const d = await api("/api/triage?lookups=" + encodeURIComponent(ids.join(",")));
+      const got = d.lookups || {};
+      Object.keys(got).forEach((id) => rememberTriage(id, got[id].indicator_id, got[id].verdict));
+      const missing = (lookups || []).filter((l) => !got[l.lookup_id]);
+      if (missing.length && tries > 0) setTimeout(() => loadTriage(missing, tries - 1), 800);
+    } catch (e) {
+      /* chips simply show no marks */
+    }
+  }
+
+  function visibleChips() {
+    return $$(".ioc-chip").filter((c) => !c.classList.contains("filtered-out") && c.offsetParent !== null);
+  }
+
+  function moveFocus(step) {
+    const chips = visibleChips();
+    if (!chips.length) return;
+    const i = chips.findIndex((c) => c.getAttribute("data-lookup") === state.focusLookup);
+    const next = chips[(i + step + chips.length) % chips.length];
+    const lu = (state.lookups || []).find((l) => l.lookup_id === next.getAttribute("data-lookup"));
+    if (lu) {
+      focusLookup(lu);
+      next.focus({ preventScroll: true });
+    }
+  }
+
+  async function triageKey(verdict) {
+    if (!state.indicatorId) {
+      toast("Wait for the lookup to start");
+      return;
+    }
+    const lookupId = state.focusLookup;
+    await saveVerdict(verdict, true);
+    const t = (state.triage = state.triage || {});
+    t[lookupId] = Object.assign({}, t[lookupId], { verdict: { verdict: verdict } });
+    paintChipVerdict(lookupId);
+    const chips = visibleChips();
+    if (chips.length < 2) {
+      toast(VERDICT_TEXT[verdict] + " saved");
+      return;
+    }
+    const i = chips.findIndex((c) => c.getAttribute("data-lookup") === lookupId);
+    const order = chips.slice(i + 1).concat(chips.slice(0, i));
+    const next = order.find((c) => !(t[c.getAttribute("data-lookup")] || {}).verdict);
+    if (!next) {
+      toast(VERDICT_TEXT[verdict] + " saved · all " + chips.length + " indicators triaged");
+      return;
+    }
+    const lu = (state.lookups || []).find((l) => l.lookup_id === next.getAttribute("data-lookup"));
+    toast(VERDICT_TEXT[verdict] + " saved · next: " + defang(lu.value));
+    focusLookup(lu);
+    next.focus({ preventScroll: true });
   }
 
   function renderHunt(pack) {
@@ -1191,10 +1324,12 @@
     $("#empty-state") && $("#empty-state").classList.add("hidden");
     $("#recent-chips") && $("#recent-chips").classList.add("hidden");
     $("#live") && $("#live").classList.remove("hidden");
+    state.triage = {};
     renderExtracted(data.lookups);
     renderCaseBoard(data.lookups);
     renderHunt(data.hunt);
     focusLookup(data.lookups[0]);
+    if (data.lookups.length > 1) loadTriage(data.lookups, 5);
     history.replaceState({}, "", "/lookup/" + state.current);
   }
 
@@ -1574,7 +1709,7 @@
             "tr",
             {},
             el("td", { class: "bv" }, el("a", { href: link, text: defang(it.value) }), it.last_lookup_id ? null : el("span", { class: "hint", text: " not looked up yet" })),
-            el("td", {}, el("span", { class: "t t-" + it.type, text: it.type })),
+            el("td", {}, el("span", { class: "type-label t-" + it.type, "data-type": it.type, text: it.type })),
             el("td", { text: verdictLabel(it.analyst) }),
             el("td", {}, ...(it.tags || []).map((t) => el("span", { class: "tag-chip", text: "#" + t }))),
             el("td", {}, remove)
@@ -1668,7 +1803,7 @@
     });
   }
 
-  async function saveVerdict(v) {
+  async function saveVerdict(v, quiet) {
     if (!state.indicatorId) {
       toast("Wait for the lookup to start");
       return;
@@ -1679,7 +1814,8 @@
       json: { verdict: v, note: note },
     });
     renderAnalyst(d.active, d.history);
-    toast("Verdict saved");
+    if (state.focusLookup) rememberTriage(state.focusLookup, state.indicatorId, d.active);
+    if (!quiet) toast("Verdict saved");
   }
 
   function autosizeIoc() {
@@ -2063,7 +2199,20 @@
           return;
         }
       }
-      if ((e.key === "[" || e.key === "b") && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && $("#av-verdict") && !$("#av-verdict").closest(".hidden")) {
+        const k = e.key.toLowerCase();
+        if (VERDICT_KEYS[k]) {
+          e.preventDefault();
+          triageKey(VERDICT_KEYS[k]);
+          return;
+        }
+        if (k === "j" || k === "k") {
+          e.preventDefault();
+          moveFocus(k === "j" ? 1 : -1);
+          return;
+        }
+      }
+      if (e.key === "[" && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
         const t = $("#rail-toggle");
         if (t) {
           e.preventDefault();
@@ -2203,15 +2352,30 @@
     if (!node) return;
     let view = JSON.parse(node.textContent);
     let filter = "all";
+    let sort = "input";
+    let cursor = null; // lookup_id of the keyboard-focused row
+    const selected = new Set(); // lookup_ids
     const COLS = ["malicious", "suspicious", "info", "clean", "error"];
-    const matches = (it) => {
-      if (filter === "all") return true;
-      if (filter === "clean") return it.state !== "running" && it.outcomes.clean.length && !it.outcomes.malicious.length && !it.outcomes.suspicious.length;
-      return it.outcomes[filter].length > 0;
-    };
+    const isClean = (it) => it.state !== "running" && it.outcomes.clean.length && !it.outcomes.malicious.length && !it.outcomes.suspicious.length;
+    const matches = (it) => (filter === "all" ? true : filter === "clean" ? isClean(it) : it.outcomes[filter].length > 0);
+    const decided = (it) => !!(it.verdict && it.verdict.verdict);
+    function shown() {
+      const items = view.items.filter(matches);
+      if (sort === "malicious") items.sort((a, b) => b.malicious_count - a.malicious_count || b.outcomes.suspicious.length - a.outcomes.suspicious.length);
+      if (sort === "undecided") items.sort((a, b) => decided(a) - decided(b));
+      return items;
+    }
     function cell(kind, names) {
       if (!names.length) return el("td", { class: "bc-empty" }, "—");
       return el("td", { class: "bc bc-" + kind, title: names.join(", ") }, el("strong", { text: String(names.length) }), " ", el("span", { class: "bc-names", text: names.join(", ") }));
+    }
+    function callCell(it) {
+      const td = el("td", { class: "bt-call" });
+      if (decided(it)) td.appendChild(el("span", { class: "call call-" + it.verdict.verdict, text: "✓ " + VERDICT_TEXT[it.verdict.verdict] }));
+      else td.appendChild(el("span", { class: "bc-empty", text: "—" }));
+      const p = it.prior_verdict;
+      if (p) td.appendChild(el("span", { class: "hint seen-hint", text: " seen: " + (VERDICT_TEXT[p.verdict] || p.verdict) + " " + (relTime(p.created_at).label || "") }));
+      return td;
     }
     function render() {
       const rows = $("#batch-rows");
@@ -2220,22 +2384,60 @@
       COLS.forEach((k) => (counts[k] = 0));
       view.items.forEach((it) => {
         COLS.forEach((k) => {
-          if (k === "clean") {
-            if (it.state !== "running" && it.outcomes.clean.length && !it.outcomes.malicious.length && !it.outcomes.suspicious.length) counts.clean++;
-          } else if (it.outcomes[k].length) counts[k]++;
+          if (k === "clean" ? isClean(it) : it.outcomes[k].length) counts[k]++;
         });
-        if (!matches(it)) return;
+      });
+      const items = shown();
+      items.forEach((it) => {
+        const box = el("input", { type: "checkbox", "aria-label": "Select " + it.value, disabled: !it.indicator_id });
+        box.checked = selected.has(it.lookup_id);
+        box.addEventListener("change", () => {
+          box.checked ? selected.add(it.lookup_id) : selected.delete(it.lookup_id);
+          paintSelection();
+        });
         const tr = el(
           "tr",
-          { class: it.state === "running" ? "running" : "" },
+          { class: (it.state === "running" ? "running" : "") + (cursor === it.lookup_id ? " is-cursor" : ""), "data-lookup": it.lookup_id },
+          el("td", {}, box),
           el("td", { class: "bv" }, el("a", { href: "/lookup/" + it.lookup_id, text: it.value }), it.state === "running" ? el("span", { class: "hint", text: " running…" }) : null),
-          el("td", {}, el("span", { class: "t t-" + it.type, text: it.type }))
+          el("td", {}, el("span", { class: "type-label t-" + it.type, "data-type": it.type, text: it.type })),
+          callCell(it)
         );
+        tr.addEventListener("click", (e) => {
+          if (e.target.closest("a, input")) return;
+          cursor = it.lookup_id;
+          paintCursor();
+        });
         COLS.forEach((k) => tr.appendChild(cell(k, it.outcomes[k])));
         rows.appendChild(tr);
       });
       $$("[data-bn]").forEach((n) => (n.textContent = counts[n.getAttribute("data-bn")]));
-      $("#batch-progress").textContent = view.done + " of " + view.total + " done";
+      const left = view.items.filter((it) => !decided(it)).length;
+      $("#batch-progress").textContent = view.done + " of " + view.total + " looked up · " + (view.total - left) + " triaged";
+      paintSelection();
+    }
+    function paintSelection() {
+      const ids = shown().filter((it) => it.indicator_id).map((it) => it.lookup_id);
+      const n = selected.size;
+      $("#bt-count").textContent = n + " selected";
+      const all = $("#bt-all");
+      all.checked = ids.length > 0 && ids.every((id) => selected.has(id));
+      all.indeterminate = !all.checked && ids.some((id) => selected.has(id));
+    }
+    function paintCursor() {
+      $$("#batch-rows tr").forEach((tr) => tr.classList.toggle("is-cursor", tr.getAttribute("data-lookup") === cursor));
+      const row = cursor && document.querySelector('#batch-rows tr[data-lookup="' + cursor + '"]');
+      if (row) row.scrollIntoView({ block: "nearest" });
+    }
+    function itemsById(ids) {
+      return view.items.filter((it) => ids.has(it.lookup_id) && it.indicator_id);
+    }
+    async function setVerdict(items, verdict) {
+      if (!items.length) return toast("Select indicators first (X, or the checkboxes)");
+      const d = await api("/api/verdicts/bulk", { method: "POST", json: { indicator_ids: items.map((it) => it.indicator_id), verdict: verdict } });
+      items.forEach((it) => (it.verdict = { verdict: verdict }));
+      render();
+      return d;
     }
     $$("[data-bf]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -2247,11 +2449,109 @@
         render();
       })
     );
+    $("#bt-sort").addEventListener("change", () => {
+      sort = $("#bt-sort").value;
+      render();
+    });
+    $("#bt-all").addEventListener("change", () => {
+      const on = $("#bt-all").checked;
+      shown().forEach((it) => {
+        if (!it.indicator_id) return;
+        on ? selected.add(it.lookup_id) : selected.delete(it.lookup_id);
+      });
+      render();
+    });
+    $("#bt-verdict").addEventListener("change", async () => {
+      const v = $("#bt-verdict").value;
+      $("#bt-verdict").value = "";
+      if (!v) return;
+      try {
+        const d = await setVerdict(itemsById(selected), v);
+        if (d) toast(VERDICT_TEXT[v] + " set on " + d.updated + " indicators");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+    (async () => {
+      const pick = $("#bt-case");
+      try {
+        ((await api("/api/cases?status=open")).cases || []).forEach((c) => pick.appendChild(el("option", { value: String(c.id), text: c.title })));
+      } catch (e) {
+        /* new case still works */
+      }
+      pick.appendChild(el("option", { value: "__new", text: "New case…" }));
+    })();
+    $("#bt-case").addEventListener("change", async () => {
+      const pick = $("#bt-case");
+      let choice = pick.value;
+      pick.value = "";
+      const items = itemsById(selected);
+      if (!choice) return;
+      if (!items.length) return toast("Select indicators first (X, or the checkboxes)");
+      try {
+        if (choice === "__new") {
+          const title = (window.prompt("Title for the new case", view.name) || "").trim();
+          if (!title) return;
+          const c = await api("/api/cases", { method: "POST", json: { title: title } });
+          choice = String(c.id);
+          pick.insertBefore(el("option", { value: choice, text: c.title }), pick.lastChild);
+        }
+        await api("/api/cases/" + choice + "/indicators", { method: "POST", json: { indicator_ids: items.map((it) => it.indicator_id) } });
+        toast("Added " + items.length + " indicators to the case");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+    document.addEventListener("keydown", async (e) => {
+      if (document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" && document.activeElement.type !== "checkbox") return;
+      if (tag === "TEXTAREA" || tag === "SELECT") return;
+      const items = shown();
+      if (!items.length) return;
+      const k = e.key.toLowerCase();
+      let i = items.findIndex((it) => it.lookup_id === cursor);
+      if (k === "j" || k === "k") {
+        e.preventDefault();
+        i = i < 0 ? 0 : (i + (k === "j" ? 1 : -1) + items.length) % items.length;
+        cursor = items[i].lookup_id;
+        paintCursor();
+      } else if (k === "x" && i >= 0 && items[i].indicator_id) {
+        e.preventDefault();
+        selected.has(cursor) ? selected.delete(cursor) : selected.add(cursor);
+        render();
+      } else if (k === "enter" && i >= 0 && tag !== "A") {
+        e.preventDefault();
+        location.href = "/lookup/" + cursor;
+      } else if (VERDICT_KEYS[k] && i >= 0) {
+        e.preventDefault();
+        const it = items[i];
+        if (!it.indicator_id) return toast("Still looking this one up");
+        try {
+          await setVerdict([it], VERDICT_KEYS[k]);
+          const after = shown();
+          const at = after.findIndex((x) => x.lookup_id === it.lookup_id);
+          const order = after.slice(at + 1).concat(after.slice(0, at));
+          const next = order.find((x) => !decided(x));
+          if (next) {
+            cursor = next.lookup_id;
+            paintCursor();
+          } else toast("Every indicator shown has your call");
+        } catch (err) {
+          toast(err.message);
+        }
+      }
+    });
     render();
     const poll = async () => {
       if (view.done >= view.total) return;
       try {
-        view = await api("/api/batches/" + view.id);
+        const fresh = await api("/api/batches/" + view.id);
+        // keep verdicts set in this tab that the poll may not have seen yet
+        const mine = {};
+        view.items.forEach((it) => decided(it) && (mine[it.lookup_id] = it.verdict));
+        fresh.items.forEach((it) => !decided(it) && mine[it.lookup_id] && (it.verdict = mine[it.lookup_id]));
+        view = fresh;
         render();
       } catch (err) {
         /* keep the last view; try again */
@@ -2475,7 +2775,9 @@
           if (b.analyst) renderAnalyst(b.analyst, b.analyst_history);
           if (ind.id) {
             state.indicatorId = ind.id;
+            state.focusLookup = resume;
             renderOrg(b.tags, b.cases);
+            renderSeen(b.seen);
           }
         })
         .catch(() => attachStream(resume, $("#cards")));

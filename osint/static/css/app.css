@@ -2004,9 +2004,36 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .case-add { display: flex; gap: var(--space-2); }
 .case-add input { flex: 1; min-width: 0; }
 .case-ind-wrap { overflow: auto; max-height: 60vh; border-radius: var(--radius-md); box-shadow: var(--shadow-border); }
-.case-notes { width: 100%; min-height: 320px; resize: vertical; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.55; }
+.case-notes { width: 100%; min-height: 320px; padding: 10px 12px; resize: vertical; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.55; }
 .ind-org { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .ind-cases { display: flex; flex-direction: column; gap: 4px; }
 .ind-cases:empty { display: none; }
 .case-link { font-size: var(--text-sm); color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .case-link:hover { text-decoration: underline; }
+
+/* Fast triage */
+.seen-before { margin-bottom: var(--space-3); padding: 10px 14px; border-radius: var(--radius-md); font-size: var(--text-sm); line-height: 1.5; background: color-mix(in oklab, var(--info) 10%, var(--bg-elevated)); box-shadow: inset 3px 0 0 var(--info), var(--shadow-border); }
+.seen-before strong { margin-right: 4px; }
+.seen-before.is-new { background: var(--bg-elevated); box-shadow: inset 3px 0 0 var(--border-strong), var(--shadow-border); color: var(--fg-muted); }
+.seen-before.v-escalated { box-shadow: inset 3px 0 0 var(--malicious), var(--shadow-border); background: color-mix(in oklab, var(--malicious) 10%, var(--bg-elevated)); }
+.seen-before.v-false_positive, .seen-before.v-benign { box-shadow: inset 3px 0 0 var(--benign), var(--shadow-border); background: color-mix(in oklab, var(--benign) 9%, var(--bg-elevated)); }
+.seen-before.v-monitoring { box-shadow: inset 3px 0 0 var(--suspicious), var(--shadow-border); background: color-mix(in oklab, var(--suspicious) 10%, var(--bg-elevated)); }
+.seen-before .seen-verdict { font-weight: 650; }
+.seen-before a { color: inherit; text-decoration: underline; }
+.triage-keys { margin: var(--space-2) 0 0; }
+.triage-keys kbd, .batch-actions kbd { font-size: var(--text-2xs); padding: 0 4px; }
+.chip-verdict { font-size: var(--text-2xs); font-weight: 650; color: var(--benign); white-space: nowrap; }
+.ioc-chip[data-verdict="escalated"] .chip-verdict { color: var(--malicious); }
+.ioc-chip[data-verdict="monitoring"] .chip-verdict { color: var(--suspicious); }
+.ioc-chip[data-verdict] { opacity: 0.8; }
+.ioc-chip[data-verdict].on { opacity: 1; }
+.batch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.batch-actions .bt-sort { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--fg-muted); }
+.batch-table tr.is-cursor td { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+.batch-table tr.is-cursor td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.batch-table .bt-call { white-space: nowrap; }
+.batch-table .call { font-weight: 650; font-size: var(--text-xs); }
+.batch-table .call-escalated { color: var(--malicious); }
+.batch-table .call-false_positive, .batch-table .call-benign { color: var(--benign); }
+.batch-table .call-monitoring { color: var(--suspicious); }
+.batch-table .seen-hint { display: block; font-size: var(--text-2xs); }
