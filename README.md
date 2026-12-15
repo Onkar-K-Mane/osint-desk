@@ -76,6 +76,17 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
 
+### Cases, tags and notes
+
+**Cases** (`/cases`) group indicators under a title with an open/closed status, tags and one
+notes field (saved automatically as you type). Add indicators on the case page (defanged input
+is fine; they are recorded, not looked up, until you open them) or from any lookup under
+*Your call* → **Add to case**, where you can also **tag** the indicator. History filters by tag
+(the tag picker, or `#phishing` in the search box), and the case list filters by status, tag
+and text. **Copy report** / **Download .md** gives a defanged Markdown case summary. Deleting a
+case keeps its indicators and lookups in history. Your analyst text never changes any
+source's result.
+
 ### Bulk import
 
 **Bulk import** (`/batch`) takes a CSV, TSV or text file (or pasted text) of up to 500

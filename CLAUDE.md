@@ -49,7 +49,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 - `tests/` detect, policy, summary, verdict, security, hunt
 
 ## Pages
-`/` Investigate (`/bulk` 301s here), `/batch` bulk import (`osint/batch.py`), `/history`, `/graph`, `/providers`, `/ai`,
+`/` Investigate (`/bulk` 301s here), `/batch` bulk import (`osint/batch.py`), `/cases` cases, tags and notes (`osint/cases.py`), `/history`, `/graph`, `/providers`, `/ai`,
 `/maintain`, `/lookup/{id}`, `/healthz`, `/download.zip`, `/extension.zip`.
 Browser extension: `extension/` (thin MV3 client of the API; see `extension/README.md`).
 

@@ -112,6 +112,15 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Cases, tags and notes: `osint/cases.py`; tables `cases`, `case_indicators`, `tags(kind
+  indicator|case, ref, tag)` in `db.SCHEMA`. Tags normalised (lowercase, dashes, `[a-z0-9._:/+-]`,
+  40 chars, 20 per item). API: `/api/cases` CRUD, `/api/cases/{id}/indicators` (by
+  `indicator_id` or `value` via refang + `classify_one`), `/api/cases/{id}/report.md`
+  (defanged), `/api/indicators/{id}/tags`, `/api/tags`; `/api/search` and `/history` take
+  `tag=` or `#tag` in `q`; `/api/lookups/{id}` returns `tags` and `cases`. Pages `/cases`,
+  `/cases/{id}`; lookup page "Your call" has tags + Add to case. `forget_indicator` now also
+  removes case links, tags and analyst verdicts (verdict rows used to block it under
+  `foreign_keys=ON`).
 - Bulk import: `osint/batch.py` with tables `batches` / `batch_items` (created by
   `batch.ensure_schema`). `POST /api/batches` (CSV cells split, max 500 indicators, 5 MB),
   lookups via `run_lookup(trigger=bulk)` with a semaphore of 4; optional `skip_keyed` skips
