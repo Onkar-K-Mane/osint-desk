@@ -2085,3 +2085,13 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .change-list .change a { font-family: var(--font-mono); color: var(--fg); }
 .change-list .change.worse strong { color: var(--malicious); }
 .change-list .change.seen { opacity: 0.7; }
+
+/* Export menu */
+.export-menu { position: relative; display: inline-block; }
+.export-menu > summary { list-style: none; cursor: pointer; }
+.export-menu > summary::-webkit-details-marker { display: none; }
+.export-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; display: flex; flex-direction: column; gap: 6px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-raised); box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-menu); }
+.export-pop .section-label { margin: 4px 0 0; }
+.export-pop label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.export-pop .btn { justify-content: flex-start; }
+.head-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }

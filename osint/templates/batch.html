@@ -46,7 +46,24 @@
       <h1>{{ view.name }}</h1>
       <p><span id="batch-progress">{{ view.done }} of {{ view.total }} done</span>{% if view.skip_keyed %} · keyless sources only{% endif %} · <a href="/batch">all batches</a></p>
     </div>
+    <div class="head-actions">
     <a class="btn" href="/api/batches/{{ view.id }}/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>CSV</a>
+    <details class="export-menu" data-export="/api/batches/{{ view.id }}/export">
+      <summary class="btn">Export ▾</summary>
+      <div class="export-pop" role="group" aria-label="Export">
+        <p class="section-label">Ticket text (defanged)</p>
+        <button class="btn btn-sm" type="button" data-fmt="jira">Copy for Jira</button>
+        <button class="btn btn-sm" type="button" data-fmt="text">Copy for ServiceNow / plain</button>
+        <p class="section-label">For your tools (live values, file only)</p>
+        <label class="hint">TLP <select class="input input-sm" data-opt="tlp"><option value="clear">clear</option><option value="green">green</option><option value="amber" selected>amber</option><option value="amber+strict">amber+strict</option><option value="red">red</option></select></label>
+        <a class="btn btn-sm" data-fmt="misp" href="/api/batches/{{ view.id }}/export?format=misp">Download MISP event JSON</a>
+        <label class="hint">Block list from <select class="input input-sm" data-opt="verdicts"><option value="escalated" selected>Escalated</option><option value="escalated,monitoring">Escalated + monitoring</option></select></label>
+        <label class="hint">Type <select class="input input-sm" data-opt="type"><option value="">all, with headers</option><option value="ip">IPs only</option><option value="domain">domains only</option><option value="url">URLs only</option><option value="hash">hashes only</option></select></label>
+        <a class="btn btn-sm" data-fmt="blocklist" href="/api/batches/{{ view.id }}/export?format=blocklist">Download block list</a>
+        <p class="hint">Block lists leave out known-good entries, private IPs and anything marked benign or false positive.</p>
+      </div>
+    </details>
+    </div>
   </header>
   <div class="type-bar batch-filter" role="group" aria-label="Show indicators where at least one source said">
     <button type="button" class="type-pill on" data-bf="all" aria-pressed="true">All <span class="n" data-bn="all"></span></button>

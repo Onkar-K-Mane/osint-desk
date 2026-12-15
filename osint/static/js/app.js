@@ -1925,6 +1925,47 @@
     $("#case-pick").addEventListener("change", addToCase);
   }
 
+  // ---- Exports: ticket text is copied (defanged); MISP / block lists are file downloads only ----
+  function initExports() {
+    $$(".export-menu").forEach((menu) => {
+      const base = menu.getAttribute("data-export");
+      const opt = (k) => {
+        const n = menu.querySelector('[data-opt="' + k + '"]');
+        return n ? n.value : "";
+      };
+      const sync = () => {
+        const misp = menu.querySelector('[data-fmt="misp"]');
+        const bl = menu.querySelector('[data-fmt="blocklist"]');
+        if (misp) misp.href = base + "?format=misp&tlp=" + encodeURIComponent(opt("tlp"));
+        if (bl) bl.href = base + "?format=blocklist&verdicts=" + encodeURIComponent(opt("verdicts")) + "&type=" + encodeURIComponent(opt("type"));
+      };
+      menu.querySelectorAll("select").forEach((s) => s.addEventListener("change", sync));
+      menu.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && menu.open) {
+          e.stopPropagation();
+          menu.open = false;
+          menu.querySelector("summary").focus();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (menu.open && !menu.contains(e.target)) menu.open = false;
+      });
+      sync();
+      menu.querySelectorAll("button[data-fmt]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          try {
+            const r = await fetch(base + "?format=" + b.getAttribute("data-fmt"), { credentials: "same-origin" });
+            if (!r.ok) throw new Error("Export failed (" + r.status + ")");
+            await writeClip(await r.text());
+            toast(b.getAttribute("data-fmt") === "jira" ? "Jira ticket text copied" : "Ticket text copied");
+          } catch (e) {
+            toast(e.message);
+          }
+        })
+      );
+    });
+  }
+
   // ---- Watch: per-source changes on a case ----
   const OUTCOME_TEXT = { malicious: "▲ malicious", suspicious: "● suspicious", info: "ℹ info", clean: "○ no detections", benign: "✓ benign" };
   function initCaseChanges(caseId) {
@@ -3168,6 +3209,7 @@
     initOrg();
     initEmail();
     initCases();
+    initExports();
     refreshQuota();
   });
 })();

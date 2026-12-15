@@ -64,6 +64,21 @@
         <button class="btn" type="button" id="cd-status" data-status="{{ case.status }}">{{ 'Reopen' if case.status == 'closed' else 'Close case' }}</button>
         <button class="btn" type="button" id="cd-copy">Copy report</button>
         <a class="btn" href="/api/cases/{{ case.id }}/report.md">Download .md</a>
+        <details class="export-menu" data-export="/api/cases/{{ case.id }}/export">
+      <summary class="btn">Export ▾</summary>
+      <div class="export-pop" role="group" aria-label="Export">
+        <p class="section-label">Ticket text (defanged)</p>
+        <button class="btn btn-sm" type="button" data-fmt="jira">Copy for Jira</button>
+        <button class="btn btn-sm" type="button" data-fmt="text">Copy for ServiceNow / plain</button>
+        <p class="section-label">For your tools (live values, file only)</p>
+        <label class="hint">TLP <select class="input input-sm" data-opt="tlp"><option value="clear">clear</option><option value="green">green</option><option value="amber" selected>amber</option><option value="amber+strict">amber+strict</option><option value="red">red</option></select></label>
+        <a class="btn btn-sm" data-fmt="misp" href="/api/cases/{{ case.id }}/export?format=misp">Download MISP event JSON</a>
+        <label class="hint">Block list from <select class="input input-sm" data-opt="verdicts"><option value="escalated" selected>Escalated</option><option value="escalated,monitoring">Escalated + monitoring</option></select></label>
+        <label class="hint">Type <select class="input input-sm" data-opt="type"><option value="">all, with headers</option><option value="ip">IPs only</option><option value="domain">domains only</option><option value="url">URLs only</option><option value="hash">hashes only</option></select></label>
+        <a class="btn btn-sm" data-fmt="blocklist" href="/api/cases/{{ case.id }}/export?format=blocklist">Download block list</a>
+        <p class="hint">Block lists leave out known-good entries, private IPs and anything marked benign or false positive.</p>
+      </div>
+    </details>
         <button class="btn btn-danger" type="button" id="cd-delete">Delete</button>
       </div>
     </header>
