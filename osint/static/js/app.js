@@ -1925,6 +1925,78 @@
     $("#case-pick").addEventListener("change", addToCase);
   }
 
+  // ---- Watch: per-source changes on a case ----
+  const OUTCOME_TEXT = { malicious: "▲ malicious", suspicious: "● suspicious", info: "ℹ info", clean: "○ no detections", benign: "✓ benign" };
+  function initCaseChanges(caseId) {
+    const list = $("#cd-changes");
+    if (!list) return;
+    let changes = JSON.parse($("#changes-data").textContent);
+    const paint = () => {
+      list.textContent = "";
+      if (!changes.length) {
+        list.appendChild(el("li", { class: "bc-empty", text: "No source has changed its answer since these indicators were added." }));
+        return;
+      }
+      changes.forEach((c) => {
+        const worse = ["malicious", "suspicious"].includes(c.after) && !["malicious", "suspicious"].includes(c.before);
+        const t = relTime(c.created_at);
+        list.appendChild(
+          el(
+            "li",
+            { class: "change" + (c.seen ? " seen" : "") + (worse ? " worse" : "") },
+            el("span", { class: "type-label t-" + c.type, "data-type": c.type, text: c.type }),
+            " ",
+            el("a", { href: "/lookup/" + c.lookup_id, text: defang(c.value) }),
+            el("span", { class: "change-what" }, " " + c.provider_name + ": " + (OUTCOME_TEXT[c.before] || c.before) + " → ", el("strong", { text: OUTCOME_TEXT[c.after] || c.after })),
+            el("span", { class: "hint", text: " · " + (t.label || "") + (c.seen ? "" : " · new") })
+          )
+        );
+      });
+    };
+    paint();
+    const seenBtn = $("#cd-seen");
+    seenBtn &&
+      seenBtn.addEventListener("click", async () => {
+        try {
+          await api("/api/cases/" + caseId + "/changes/seen", { method: "POST" });
+          changes.forEach((c) => (c.seen = 1));
+          seenBtn.hidden = true;
+          paint();
+        } catch (e) {
+          toast(e.message);
+        }
+      });
+    const re = $("#cd-recheck");
+    re &&
+      re.addEventListener("click", async () => {
+        try {
+          const d = await api("/api/cases/" + caseId + "/recheck", { method: "POST" });
+          if (!d.started) return toast("No indicators to re-check");
+          re.disabled = true;
+          re.textContent = "Re-checking " + d.started + "…";
+          const before = changes.length;
+          let polls = 0;
+          const poll = async () => {
+            polls++;
+            const r = await api("/api/cases/" + caseId + "/changes");
+            changes = r.changes;
+            paint();
+            if (r.last_checked) $("#cd-checked").textContent = "last checked " + (relTime(r.last_checked).label || "just now");
+            if (polls < 36) setTimeout(poll, 5000);
+            else {
+              re.disabled = false;
+              re.textContent = "Re-check now";
+            }
+            if (polls === 6 || polls === 36) toast(changes.length > before ? changes.length - before + " new change(s)" : "No source changed its answer");
+            if (changes.some((c) => !c.seen) && seenBtn) seenBtn.hidden = false;
+          };
+          setTimeout(poll, 5000);
+        } catch (e) {
+          toast(e.message);
+        }
+      });
+  }
+
   // ---- Cases page ----
   function initCases() {
     const create = $("#case-create");
@@ -1943,8 +2015,20 @@
         if (e.key === "Enter") go();
       });
     }
+    const toggle = $("#watch-toggle");
+    toggle &&
+      toggle.addEventListener("change", async () => {
+        try {
+          const d = await api("/api/watch", { method: "PUT", json: { enabled: toggle.checked } });
+          toast(d.enabled ? "Watching open cases" : "Watching is off");
+        } catch (e) {
+          toast(e.message);
+          toggle.checked = !toggle.checked;
+        }
+      });
     const root = $("#case-page");
     if (!root) return;
+    initCaseChanges(Number(root.getAttribute("data-case-id")));
     let caseData = JSON.parse($("#case-data").textContent);
     const id = caseData.id;
     const saved = $("#cd-saved");

@@ -527,6 +527,11 @@ def forget_indicator(indicator_id: int) -> None:
     c.execute("DELETE FROM case_indicators WHERE indicator_id=?", (indicator_id,))
     c.execute("DELETE FROM tags WHERE kind='indicator' AND ref=?", (indicator_id,))
     c.execute("DELETE FROM analyst_verdicts WHERE indicator_id=?", (indicator_id,))
+    for table in ("watch_state", "watch_changes"):  # created on demand by osint.watch
+        try:
+            c.execute(f"DELETE FROM {table} WHERE indicator_id=?", (indicator_id,))
+        except sqlite3.OperationalError:
+            pass
     c.execute("DELETE FROM indicators WHERE id=?", (indicator_id,))
     try:
         c.execute("DELETE FROM fts_history WHERE indicator_id=?", (indicator_id,))

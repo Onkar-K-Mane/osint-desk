@@ -71,6 +71,7 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 | `OSINT_PORT` | `8080` | port |
 | `OSINT_DATA_DIR` | `data/app` | SQLite, `secrets.env`, `session.secret`, `ai.json` |
 | `OSINT_STRICT_HOSTS` | `1` (`0` via `run.py`/`startup.sh`/Colab) | `1` accepts only localhost and known preview suffixes; `0` accepts any Host |
+| `OSINT_WATCH_HOURS` | `24` | how often open cases are re-checked; `0` turns watching off |
 | `OSINT_ACCESS_KEY` | unset | optional access passphrase (see below); usually set from **Maintain**, stored in `secrets.env` |
 | `OSINT_ALLOW_EXTENSIONS` | `1` | `1` lets the browser extension's origin (`chrome-extension://`, `moz-extension://`) write to `/api/`, still with the CSRF token; `0` refuses it |
 
@@ -119,6 +120,16 @@ its own **Your known-good list** card (benign, attributed to your list), a "Know
 line in the seen-before banner, and a lightweight lookup that skips keyed and quota APIs until
 you run a full lookup. Reserved addresses are still blocked first; public suffixes such as
 `co.uk` are refused.
+
+### Watch open cases
+
+Indicators in **open** cases are re-checked every 24 h (`OSINT_WATCH_HOURS`; switch it off on the
+Cases page or with `0`). A change is one named source moving between outcomes, e.g.
+"ThreatFox: ○ no detections → ▲ malicious"; errors and newly added sources are not changes, and
+nothing is merged into a score. Changes appear on the case (**Changes**, with **Re-check now** and
+**Mark all seen**), as a count on the case list and as a badge on the **Cases** nav link. Re-checks
+use normal lookups, so caching, quota reserves and the reserved-IP block all apply, and they
+don't count as "looked up before" in the seen-before banner. At most 200 indicators per run.
 
 ### Cases, tags and notes
 

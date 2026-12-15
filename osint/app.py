@@ -83,6 +83,21 @@ def defang_text(value: object) -> str:
 templates.env.filters["defang"] = defang_text
 
 
+def watch_mod():
+    from osint import watch
+
+    return watch
+
+
+def _watch_unseen() -> int:
+    try:
+        from osint import watch
+
+        return watch.unseen_count()
+    except Exception:
+        return 0
+
+
 def create_app() -> FastAPI:
     load_secrets()
     init_db()
@@ -95,6 +110,10 @@ def create_app() -> FastAPI:
         load_secrets()
         init_db()
         http_client()
+        from osint import watch
+
+        if watch.interval_hours() > 0:
+            app.state.watch_task = asyncio.create_task(watch.scheduler())
 
     def ctx(request: Request, **extra: Any) -> dict[str, Any]:
         registry = get_registry()
@@ -111,6 +130,7 @@ def create_app() -> FastAPI:
             "ai_label": label,
             "rail_collapsed": request.cookies.get("osint_rail") == "collapsed",
             "access_on": access.enabled(),
+            "watch_unseen": _watch_unseen(),
             "data_dir": str(DATA_DIR),
             "data_ephemeral": bool(os.environ.get("COLAB_RELEASE_TAG")) and not str(DATA_DIR).startswith("/content/drive"),
             "exposed": not access.enabled() and not host_is_local(request.headers.get("host", "")),
@@ -182,7 +202,8 @@ def create_app() -> FastAPI:
         return page(
             request, "cases.html", nav="cases", case=None,
             cases=cases_mod.list_cases(status=status, tag=tag, q=q), fstatus=status, ftag=cases_mod.normalize_tag(tag) if tag else "", q=q,
-            all_tags=cases_mod.all_tags(),
+            all_tags=cases_mod.all_tags(), unseen=watch_mod().unseen_by_case(), watch_on=watch_mod().enabled(),
+            watch_hours=watch_mod().interval_hours(),
         )
 
     @app.get("/cases/{case_id}", response_class=HTMLResponse)
@@ -190,7 +211,12 @@ def create_app() -> FastAPI:
         case = cases_mod.get_case(case_id)
         if case is None:
             return RedirectResponse(url="/cases", status_code=303)
-        return page(request, "cases.html", nav="cases", case=case, cases=[], all_tags=cases_mod.all_tags())
+        w = watch_mod()
+        return page(
+            request, "cases.html", nav="cases", case=case, cases=[], all_tags=cases_mod.all_tags(),
+            changes=w.changes_for_case(case_id), last_checked=w.last_checked_for_case(case_id), watch_on=w.enabled(),
+            watch_hours=w.interval_hours(),
+        )
 
     @app.get("/graph", response_class=HTMLResponse)
     async def graph_page(request: Request, type: str = "", value: str = "") -> HTMLResponse:
@@ -555,6 +581,38 @@ def create_app() -> FastAPI:
             return JSONResponse(eml.parse_eml(eml.decode_upload(data)))
         except eml.EmlError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
+
+    # ---- Watch open cases (osint.watch) ----
+
+    @app.get("/api/watch")
+    async def api_watch_state() -> JSONResponse:
+        w = watch_mod()
+        return JSONResponse({"enabled": w.enabled(), "interval_hours": w.interval_hours(), "unseen": w.unseen_count()})
+
+    @app.put("/api/watch")
+    async def api_watch_set(request: Request) -> JSONResponse:
+        w = watch_mod()
+        body = await _json_or_form(request)
+        w.set_enabled(bool(body.get("enabled")))
+        return JSONResponse({"enabled": w.enabled(), "interval_hours": w.interval_hours()})
+
+    @app.post("/api/cases/{case_id}/recheck")
+    async def api_case_recheck(case_id: int) -> JSONResponse:
+        w = watch_mod()
+        if cases_mod.get_case_row(case_id) is None:
+            return JSONResponse({"error": "No such case."}, status_code=404)
+        due = w.due_indicators(case_id, force=True)
+        asyncio.create_task(w.run_watch(case_id, force=True))
+        return JSONResponse({"started": len(due)})
+
+    @app.get("/api/cases/{case_id}/changes")
+    async def api_case_changes(case_id: int) -> JSONResponse:
+        w = watch_mod()
+        return JSONResponse({"changes": w.changes_for_case(case_id), "last_checked": w.last_checked_for_case(case_id)})
+
+    @app.post("/api/cases/{case_id}/changes/seen")
+    async def api_case_changes_seen(case_id: int) -> JSONResponse:
+        return JSONResponse({"marked": watch_mod().mark_seen(case_id)})
 
     @app.get("/api/tags")
     async def api_tags() -> JSONResponse:

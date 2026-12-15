@@ -2074,3 +2074,14 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .sum-age-row .sum-src { color: var(--fg-muted); }
 .age-hint { display: block; font-family: var(--font-body); font-size: var(--text-2xs); color: var(--fg-muted); }
 .age-hint.warn { color: var(--suspicious); font-weight: 650; }
+
+/* Watch open cases */
+.nav-badge { margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); font-size: var(--text-2xs); font-weight: 700; line-height: 18px; text-align: center; color: var(--bg); background: var(--suspicious); }
+.watch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); font-size: var(--text-sm); }
+.change-badge { color: var(--suspicious); font-weight: 650; }
+.case-changes { grid-column: 1 / -1; order: 3; }
+.change-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
+.change-list .change { overflow-wrap: anywhere; }
+.change-list .change a { font-family: var(--font-mono); color: var(--fg); }
+.change-list .change.worse strong { color: var(--malicious); }
+.change-list .change.seen { opacity: 0.7; }

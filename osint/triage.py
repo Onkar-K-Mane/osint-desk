@@ -29,7 +29,7 @@ def seen_before(indicator_id: int, before: str | None = None) -> dict[str, Any]:
             (indicator_id, before),
         ).fetchone()
         earlier_lookups = c.execute(
-            "SELECT COUNT(*) FROM lookups WHERE indicator_id=? AND started_at < ? AND trigger != 'auto_child'",
+            "SELECT COUNT(*) FROM lookups WHERE indicator_id=? AND started_at < ? AND trigger NOT IN ('auto_child', 'watch')",
             (indicator_id, before),
         ).fetchone()[0]
     else:
@@ -38,7 +38,7 @@ def seen_before(indicator_id: int, before: str | None = None) -> dict[str, Any]:
             (indicator_id,),
         ).fetchone()
         earlier_lookups = c.execute(
-            "SELECT COUNT(*) FROM lookups WHERE indicator_id=? AND trigger != 'auto_child'", (indicator_id,)
+            "SELECT COUNT(*) FROM lookups WHERE indicator_id=? AND trigger NOT IN ('auto_child', 'watch')", (indicator_id,)
         ).fetchone()[0]
     cases = cases_for_indicator(indicator_id)
     tags = get_tags("indicator", indicator_id)
