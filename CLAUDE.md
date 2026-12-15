@@ -42,7 +42,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 - `osint/verdict.py` score to verdict
 - `osint/ai.py` chat, extract, assess, ticket, explain; `osint/ai_providers.py` provider presets
   (OpenAI, Gemini, Grok, DeepSeek, local via OpenAI-compatible httpx; Claude via `anthropic` SDK)
-- `osint/db.py` schema, FTS, verdicts, raw bodies
+- `osint/db.py` schema, FTS, verdicts, raw bodies; `osint/keyvault.py` encrypted key backup
 - `osint/access.py` optional access passphrase; `osint/colab.py` Colab quick start + tunnel
 - `osint/summary.py` server-side summary
 - `osint/static/js/app.js`, `osint/static/css/app.css`, `osint/templates/`

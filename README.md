@@ -76,6 +76,19 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
 
+### Keeping keys across restarts
+
+Colab wipes `/content/osint-desk-data` when the runtime restarts. Three ways to enter keys once:
+
+- **Google Drive:** run the notebook's Quick start with `USE_DRIVE = True`. Keys, history and the
+  passphrase live in Drive; the first run copies what the default folder already holds.
+- **Colab Secrets:** save each key under its name (e.g. `VT_API_KEY`, `ANTHROPIC_API_KEY`) in
+  the key panel; Quick start loads them on every run.
+- **Encrypted backup file:** Providers → *Keep your keys* → **Download backup** writes every key
+  (sources, AI providers, access passphrase) to one file encrypted with your password
+  (scrypt + AES-256-GCM). **Restore from file** puts them back on any desk. Only known key names
+  are restored; the password cannot be recovered.
+
 ### Access passphrase (for tunnels and proxies)
 
 The desk has no accounts and is meant for your own machine. If you reach it through a
