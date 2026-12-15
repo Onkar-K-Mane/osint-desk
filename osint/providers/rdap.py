@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 from osint.models import Fact, Indicator, IndicatorType, ParsedResult, RawResponse, Related, ResultStatus
+from osint.age import age_days, age_tags, age_text
 from osint.providers.base import Provider, http_get, json_body, register, status_from_http
+from osint.psl import default_psl
+
+
+def registrable(host: str) -> str:
+    """RDAP registries know registered domains, not hosts: login.evil.com -> evil.com."""
+    return default_psl().registrable_domain(host) or host
 
 
 class RDAP(Provider):
@@ -10,7 +17,7 @@ class RDAP(Provider):
     async def fetch(self, ind: Indicator, ctx) -> RawResponse:
         if ind.type == IndicatorType.IP:
             return await http_get(ctx, f"https://rdap.org/ip/{ind.value}")
-        return await http_get(ctx, f"https://rdap.org/domain/{ind.value}")
+        return await http_get(ctx, f"https://rdap.org/domain/{registrable(ind.value)}")
 
     def parse(self, raw: RawResponse, ind: Indicator) -> ParsedResult:
         st = status_from_http(raw)
@@ -42,20 +49,36 @@ class RDAP(Provider):
                     related.append(Related(IndicatorType.DOMAIN, fn, "owned_by"))
         events = data.get("events") or []
         created = None
+        changed = None
         for ev in events:
-            if ev.get("eventAction") in {"registration", "last changed"}:
-                facts.append(Fact(str(ev.get("eventAction")).title(), str(ev.get("eventDate", ""))[:19]))
-                if ev.get("eventAction") == "registration":
-                    created = str(ev.get("eventDate", ""))[:10]
+            if ev.get("eventAction") == "registration" and not created:
+                created = str(ev.get("eventDate", ""))[:19]
+            elif ev.get("eventAction") == "last changed" and not changed:
+                changed = str(ev.get("eventDate", ""))[:19]
+        days = age_days(created)
+        age_facts: list[Fact] = []
+        if created:
+            age_facts.append(Fact("Registered", created[:10]))
+            if ind.type == IndicatorType.DOMAIN:
+                age_facts.append(Fact("Domain age", age_text(days)))
+        if changed:
+            age_facts.append(Fact("Last changed", changed[:10]))
+        if ind.type == IndicatorType.DOMAIN and registrable(ind.value) != ind.value:
+            age_facts.append(Fact("Registered domain", registrable(ind.value)))
+        facts = age_facts + facts  # age first: it is what triage needs
         nameservers = [n.get("ldhName") for n in (data.get("nameservers") or []) if n.get("ldhName")]
         if nameservers:
             facts.append(Fact("Nameservers", ", ".join(nameservers[:4])))
         status = data.get("status") or []
         tags = [str(s) for s in status[:6]]
+        if ind.type == IndicatorType.DOMAIN:
+            tags = age_tags(days, "domain") + tags
         summary = str(name or "RDAP record")
         if created:
-            summary += f", registered {created}"
-        return ParsedResult(summary=summary, facts=facts[:6], tags=tags, related=related[:6], status=ResultStatus.OK)
+            summary += f", registered {created[:10]}"
+            if ind.type == IndicatorType.DOMAIN:
+                summary += f" ({age_text(days)} ago)"
+        return ParsedResult(summary=summary, facts=facts[:8], tags=tags, related=related[:6], status=ResultStatus.OK)
 
 
 def _vcard_fn(vcard) -> str:
