@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Bulk import — {{ app_name }}{% endblock %}
+{% block content %}
+{% if not view %}
+  <header class="page-head compact">
+    <div>
+      <h1>Bulk import</h1>
+      <p>Upload a CSV or text file of indicators (up to {{ limit }}). Each one is looked up like a normal search; the table shows what every source said, never a merged score.</p>
+    </div>
+  </header>
+  <section class="card batch-new" aria-labelledby="bn-h">
+    <h3 id="bn-h">New batch</h3>
+    <div class="batch-drop" id="batch-drop">
+      <p>Drop a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file here, or</p>
+      <button class="btn" type="button" id="batch-pick">Choose file…</button>
+      <input type="file" id="batch-file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="sr-only" tabindex="-1" aria-hidden="true">
+      <p class="tos">Defanged values (<code>hxxp</code>, <code>[.]</code>) are fine. Every cell is scanned, so any column layout works. Reserved IPs are blocked as usual.</p>
+    </div>
+    <label class="field"><span>Or paste indicators</span><textarea id="batch-text" rows="5" placeholder="One per line, or a whole alert" spellcheck="false"></textarea></label>
+    <div class="batch-opts">
+      <label class="field"><span>Name</span><input type="text" id="batch-name" maxlength="120" placeholder="e.g. Phishing campaign 14 Dec"></label>
+      <label class="chk"><input type="checkbox" id="batch-keyless"> Keyless sources only (saves your API quotas)</label>
+    </div>
+    <div class="composer-actions">
+      <button class="btn btn-primary" type="button" id="batch-start">Start batch</button>
+      <span id="batch-out" class="tos" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+  {% if batches %}
+  <section class="batch-list" aria-labelledby="bl-h">
+    <h2 id="bl-h" class="batch-h">Recent batches</h2>
+    <div class="history-list">
+    {% for b in batches %}
+      <a class="hist" href="/batch/{{ b.id }}">
+        <span class="t">batch</span>
+        <span class="v">{{ b.name }}</span>
+        <span class="meta">{{ b.total }} indicator{{ '' if b.total == 1 else 's' }}{% if b.skip_keyed %} · keyless only{% endif %} · <time datetime="{{ b.created_at }}" title="{{ b.created_at | short_dt }}">{{ b.created_at | short_dt }}</time></span>
+      </a>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+{% else %}
+  <header class="page-head compact">
+    <div>
+      <h1>{{ view.name }}</h1>
+      <p><span id="batch-progress">{{ view.done }} of {{ view.total }} done</span>{% if view.skip_keyed %} · keyless sources only{% endif %} · <a href="/batch">all batches</a></p>
+    </div>
+    <a class="btn" href="/api/batches/{{ view.id }}/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>CSV</a>
+  </header>
+  <div class="type-bar batch-filter" role="group" aria-label="Show indicators where at least one source said">
+    <button type="button" class="type-pill on" data-bf="all" aria-pressed="true">All <span class="n" data-bn="all"></span></button>
+    <button type="button" class="type-pill" data-bf="malicious" aria-pressed="false"><span aria-hidden="true">▲</span> Malicious <span class="n" data-bn="malicious"></span></button>
+    <button type="button" class="type-pill" data-bf="suspicious" aria-pressed="false"><span aria-hidden="true">●</span> Suspicious <span class="n" data-bn="suspicious"></span></button>
+    <button type="button" class="type-pill" data-bf="info" aria-pressed="false"><span aria-hidden="true">ℹ</span> Info <span class="n" data-bn="info"></span></button>
+    <button type="button" class="type-pill" data-bf="clean" aria-pressed="false"><span aria-hidden="true">○</span> Only no detections <span class="n" data-bn="clean"></span></button>
+    <button type="button" class="type-pill" data-bf="error" aria-pressed="false"><span aria-hidden="true">⏱</span> Errors <span class="n" data-bn="error"></span></button>
+  </div>
+  <div class="batch-wrap" tabindex="0" role="region" aria-label="Batch results">
+    <table class="batch-table">
+      <thead><tr><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col">▲ Malicious</th><th scope="col">● Suspicious</th><th scope="col">ℹ Info</th><th scope="col">○ No detections</th><th scope="col">⏱ Errors</th></tr></thead>
+      <tbody id="batch-rows"></tbody>
+    </table>
+  </div>
+  <script type="application/json" id="batch-data">{{ view | tojson }}</script>
+{% endif %}
+{% endblock %}
