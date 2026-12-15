@@ -2106,3 +2106,18 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .sug-reasons .k { color: var(--fg-muted); font-weight: 600; }
 .ai-suggest .sug-conflict { color: var(--suspicious); font-weight: 650; }
 .ai-suggest .back-hint { margin-top: 6px; }
+
+/* Evidence weight on the decision card */
+.ev-list { display: flex; flex-direction: column; gap: 6px; }
+.ev-row { display: flex; gap: 8px; align-items: baseline; }
+.ev-mark { flex: none; width: 1em; text-align: center; font-size: var(--text-xs); }
+.ev-malicious .ev-mark { color: var(--malicious); }
+.ev-suspicious .ev-mark { color: var(--suspicious); }
+.ev-main { min-width: 0; }
+.ev-main p { margin: 0; overflow-wrap: anywhere; }
+.ev-head { font-size: var(--text-sm); }
+.ev-bits { font-size: var(--text-xs); color: var(--fg-muted); }
+.ev-bits .ev-weak, .ev-bits .ev-stale { color: var(--suspicious); font-weight: 650; }
+.ev-bits .ev-aging { color: var(--fg); }
+.sum-note { margin: 4px 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.sum-note.warn { color: var(--suspicious); font-weight: 650; }

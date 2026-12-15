@@ -585,7 +585,7 @@
         const lab = String(f.label || "").toLowerCase();
         const val = String(f.value || "").trim();
         if (!val || seenV.has(val.toLowerCase()) || seenL.has(lab)) return;
-        const want = KEY_FACT_LABELS.some((k) => lab.indexOf(k) >= 0);
+        const want = KEY_FACT_LABELS.some((k) => new RegExp("(^|\\W)" + k + "($|\\W)").test(lab)); // whole words: "as" must not match "last analysis"
         if (!want && picked.length >= 6) return;
         if (!want) return;
         seenL.add(lab);
@@ -642,6 +642,93 @@
     } finally {
       delete state.aiPending[key];
     }
+  }
+
+  // ---- Evidence weight: kind, recency and strength per source (server: osint/evidence.py) ----
+  const HOSTING_RE = /\b(cloudflare|amazon|aws|cloudfront|google|microsoft|azure|akamai|fastly|digitalocean|digital ocean|ovh|hetzner|linode|oracle|alibaba|tencent|vultr|choopa|leaseweb|github|incapsula|imperva|sucuri|stackpath|edgecast|limelight|contabo|scaleway|ionos|godaddy|namecheap|hostinger)\b/i;
+  const HOSTING_USAGE_RE = /content delivery|data center|web hosting|hosting/i;
+  function focusResults() {
+    const id = state.focusLookup || state.current;
+    return id ? state.results[id] || [] : [];
+  }
+  function focusIndicator() {
+    const id = state.focusLookup || state.current;
+    return (state.lookups || []).find((l) => l.lookup_id === id) || null;
+  }
+  function multiFocusLabel() {
+    const ind = focusIndicator();
+    return (state.lookups || []).length > 1 && ind ? " for " + defang(ind.value) : "";
+  }
+  function evidenceBits(r) {
+    const ev = r.evidence || {};
+    const bits = [];
+    if (ev.strength && ev.strength.text) bits.push({ text: ev.strength.text + (ev.strength.weak ? " · weak" : ""), cls: ev.strength.weak ? "weak" : "" });
+    if (ev.kind_label && ev.kind !== "context") bits.push({ text: ev.kind_label, cls: "" });
+    const rep = ev.reported;
+    if (rep) {
+      const when = rep.label === "on the current list" ? rep.label : rep.label + " " + ageWords(rep.days);
+      bits.push({ text: when + (rep.freshness === "stale" ? " · old" : ""), cls: rep.freshness === "stale" ? "stale" : rep.freshness === "aging" ? "aging" : "" });
+    }
+    return bits;
+  }
+  function evidenceRow(r) {
+    const kind = badgeKind(r);
+    const row = el("div", { class: "ev-row ev-" + kind });
+    row.appendChild(el("span", { class: "ev-mark", "aria-hidden": "true", text: kind === "malicious" ? "▲" : "●" }));
+    const main = el("div", { class: "ev-main" });
+    main.appendChild(el("p", { class: "ev-head" }, el("strong", { text: r.provider_name || r.provider }), el("span", { class: "sr-only", text: " " + kind + "." }), r.summary ? " — " + r.summary : ""));
+    const bits = evidenceBits(r);
+    if (bits.length) {
+      const line = el("p", { class: "ev-bits" });
+      bits.forEach((b, i) => {
+        if (i) line.appendChild(document.createTextNode(" · "));
+        line.appendChild(el("span", { class: b.cls ? "ev-" + b.cls : "", text: b.text }));
+      });
+      main.appendChild(line);
+    }
+    row.appendChild(main);
+    return row;
+  }
+  function isWeakOrOld(r) {
+    const ev = r.evidence || {};
+    return (ev.strength && ev.strength.weak) || (ev.reported && ev.reported.freshness === "stale");
+  }
+  // Sources that disagree about the focused indicator, each still named with its own answer.
+  function disagreement(results) {
+    const judged = results.filter((r) => !hiddenCard(r) && r.evidence && r.evidence.kind !== "context");
+    const flagged = judged.filter((r) => ["malicious", "suspicious"].includes(badgeKind(r)));
+    const quiet = judged.filter((r) => ["clean", "notfound"].includes(badgeKind(r)));
+    const vouch = results.filter((r) => !hiddenCard(r) && badgeKind(r) === "benign");
+    if (!flagged.length || (!quiet.length && !vouch.length)) return null;
+    const name = (r) => r.provider_name || r.provider;
+    const flagText = flagged
+      .map((r) => {
+        const st = r.evidence.strength;
+        return name(r) + " (" + badgeKind(r) + (st && st.text ? ", " + st.text : "") + (isWeakOrOld(r) ? ", weak or old" : "") + ")";
+      })
+      .join(", ");
+    const parts = ["Flagged by " + flagText];
+    if (quiet.length) parts.push("no record in " + quiet.map(name).join(", "));
+    if (vouch.length) parts.push("known legitimate per " + vouch.map(name).join(", "));
+    return { text: parts.join("; ") + ".", allWeak: flagged.every(isWeakOrOld) };
+  }
+  // Shared hosting: from ASN / owner facts that sources reported for an IP.
+  function sharedHosting(results) {
+    // A named provider (owner / org facts) is clearer than a usage type, so look for it first.
+    const passes = [
+      (lab, val) => ["org", "isp", "owner", "as", "as name", "asn org", "organization"].includes(lab) && HOSTING_RE.test(val),
+      (lab, val) => lab === "usage" && HOSTING_USAGE_RE.test(val),
+    ];
+    for (const test of passes) {
+      for (const r of results) {
+        if (hiddenCard(r)) continue;
+        for (const f of r.facts || []) {
+          const val = String(f.value || "");
+          if (test(String(f.label || "").toLowerCase(), val)) return { what: val, label: f.label, src: r.provider_name || r.provider };
+        }
+      }
+    }
+    return null;
   }
 
   // Domain registration and certificate history age, each attributed to its source.
@@ -720,12 +807,28 @@
       front.appendChild(box);
     }
     const hits = vis.filter((r) => badgeKind(r) === "malicious" || badgeKind(r) === "suspicious");
-    const deduped = dedupeHits(hits);
-    if (deduped.length) {
+    hits.sort((a, b) => (badgeKind(a) === "malicious" ? 0 : 1) - (badgeKind(b) === "malicious" ? 0 : 1) || (isWeakOrOld(a) ? 1 : 0) - (isWeakOrOld(b) ? 1 : 0));
+    if (hits.length) {
       front.appendChild(el("div", { class: "section-label", text: "Why" }));
-      deduped.slice(0, 6).forEach((h) => {
-        front.appendChild(el("p", { class: "sum-hit", text: h.names.join(", ") + (h.summary ? " — " + h.summary : "") }));
-      });
+      const box = el("div", { class: "ev-list" });
+      hits.slice(0, 6).forEach((r) => box.appendChild(evidenceRow(r)));
+      if (hits.length > 6) box.appendChild(el("p", { class: "hint", text: "+" + (hits.length - 6) + " more on the source cards" }));
+      front.appendChild(box);
+    }
+    const focus = focusResults();
+    const dis = disagreement(focus);
+    const hosting = sharedHosting(focus);
+    if (dis || hosting) {
+      front.appendChild(el("div", { class: "section-label", text: "Weigh" + multiFocusLabel() }));
+      if (dis) {
+        front.appendChild(el("p", { class: "sum-note" }, el("strong", { text: "Sources disagree. " }), dis.text));
+        if (dis.allWeak) front.appendChild(el("p", { class: "sum-note warn", text: "⚠ Every hit is weak or old. Check before blocking." }));
+      }
+      if (hosting) {
+        front.appendChild(
+          el("p", { class: "sum-note" }, el("strong", { text: "Shared hosting: " }), hosting.what + " (" + hosting.label + ", " + hosting.src + "). A hit on this IP may be about another site behind it.")
+        );
+      }
     }
     const agreed = Array.from(consensusTags(vis));
     if (agreed.length) {
