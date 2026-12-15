@@ -35,10 +35,21 @@ def ext(server):
             pytest.skip(f"chromium with extensions unavailable: {exc}")
         sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=15000)
         ext_id = sw.url.split("/")[2]
-        for pg in ctx.pages:  # the options tab opened on install
-            pg.close()
-        pg = ctx.new_page()
-        pg.goto(f"chrome-extension://{ext_id}/options.html")
+        # The extension opens its options tab on install, possibly after this point: wait for it
+        # and reuse it, so no second navigation races with it.
+        options = f"chrome-extension://{ext_id}/options.html"
+        pg = next((x for x in ctx.pages if x.url.startswith(options)), None)
+        if pg is None:
+            try:
+                pg = ctx.wait_for_event("page", predicate=lambda x: x.url.startswith(options) or x.url == "about:blank", timeout=5000)
+            except Exception:
+                pg = ctx.new_page()
+        pg.wait_for_load_state()
+        if not pg.url.startswith(options):
+            pg.goto(options)
+        for other in ctx.pages:
+            if other is not pg:
+                other.close()
         pg.evaluate("s => chrome.storage.local.set({server: s})", server.base)
         pg.close()
         yield ctx, ext_id
