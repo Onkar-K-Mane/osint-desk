@@ -83,7 +83,8 @@ If a task requires breaking a hard rule, stop and ask first.
 
 ## Design direction (SOC-friendly UI)
 - Analyst-first: dense but readable, keyboard-driven (`/` focus search, Enter submit,
-  Escape closes modal, `[` collapses rail). Keep these shortcuts working.
+  Escape closes modal, `[` collapses rail, `E`/`F`/`B`/`M` your call + next, `J`/`K` move).
+  Keep these shortcuts working.
 - Dark by default, light toggle. Use CSS variables for all colors.
 - Verdict colors must never be the only signal: pair with icon/text (WCAG AA contrast,
   visible focus rings, ARIA labels, `prefers-reduced-motion`).

@@ -79,6 +79,7 @@
   <div id="live" class="hidden">
     <div class="results-layout">
       <div class="results-main">
+        <div id="seen-before" class="seen-before hidden" role="status" aria-live="polite"></div>
         <aside id="summary-panel" class="summary-panel hidden" aria-label="Decision"></aside>
         <div class="sticky-desk sticky-results">
           <div id="rollup" class="rollup hidden" role="group" aria-label="Outcome filters"></div>
@@ -117,6 +118,7 @@
             </select>
             <input type="text" id="av-note" placeholder="Note for this indicator" aria-label="Analyst note" maxlength="500" disabled>
           </div>
+          <p class="triage-keys tos" aria-hidden="true"><kbd>E</kbd> escalate · <kbd>F</kbd> false positive · <kbd>B</kbd> benign · <kbd>M</kbd> monitor · <kbd>J</kbd>/<kbd>K</kbd> next/previous</p>
           <div id="av-history" class="av-history"></div>
           <div id="ind-org" class="ind-org hidden">
             <label class="field"><span>Tags</span><input type="text" id="ind-tags" placeholder="phishing, apt-29 — Enter to save" maxlength="600" autocomplete="off" spellcheck="false"></label>

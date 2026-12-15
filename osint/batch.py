@@ -16,10 +16,10 @@ import re
 import uuid
 from typing import Any
 
-from osint.db import get_conn, init_db
+from osint.db import active_analyst_verdict, get_conn, init_db
 from osint.defang import defang_url_scheme
 from osint.detect import extract_indicators
-from osint.models import Indicator, LookupTrigger, utcnow
+from osint.models import Indicator, LookupTrigger, iso, utcnow
 
 MAX_INDICATORS = 500
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -103,7 +103,7 @@ def create_batch(text: str, *, name: str = "", skip_keyed: bool = False) -> dict
     c = get_conn()
     c.execute(
         "INSERT INTO batches(id, name, created_at, total, skip_keyed) VALUES (?,?,?,?,?)",
-        (batch_id, (name or "Bulk import").strip()[:120], utcnow().isoformat(), len(items), int(skip_keyed)),
+        (batch_id, (name or "Bulk import").strip()[:120], iso(utcnow()), len(items), int(skip_keyed)),
     )
     c.executemany(
         "INSERT INTO batch_items(batch_id, position, lookup_id, type, value) VALUES (?,?,?,?,?)",
@@ -144,12 +144,14 @@ def batch_view(batch_id: str) -> dict[str, Any] | None:
     items = [dict(r) for r in c.execute("SELECT * FROM batch_items WHERE batch_id=? ORDER BY position", (batch_id,)).fetchall()]
     ids = [i["lookup_id"] for i in items]
     finished: dict[str, bool] = {}
+    indicator_of: dict[str, int] = {}
     results: dict[str, list[dict[str, Any]]] = {lid: [] for lid in ids}
     names = _source_names()
     for chunk in _chunks(ids, 400):
         marks = ",".join("?" * len(chunk))
-        for r in c.execute(f"SELECT id, finished_at FROM lookups WHERE id IN ({marks})", chunk).fetchall():
+        for r in c.execute(f"SELECT id, finished_at, indicator_id FROM lookups WHERE id IN ({marks})", chunk).fetchall():
             finished[r["id"]] = bool(r["finished_at"])
+            indicator_of[r["id"]] = int(r["indicator_id"])
         for r in c.execute(
             f"""SELECT lr.lookup_id, pr.provider, pr.status, pr.verdict, pr.summary, pr.skip_reason
                 FROM lookup_results lr JOIN provider_results pr ON pr.id = lr.result_id
@@ -173,9 +175,22 @@ def batch_view(batch_id: str) -> dict[str, Any] | None:
             if kind:
                 by_outcome[kind].append(label)
             sources.append({"provider": row["provider"], "name": label, "outcome": kind, "status": row["status"], "verdict": row["verdict"], "summary": row["summary"] or ""})
+        iid = indicator_of.get(lid)
+        verdict = active_analyst_verdict(iid) if iid else None
+        prior = None
+        if iid:
+            row = c.execute(
+                "SELECT verdict, created_at FROM analyst_verdicts WHERE indicator_id=? AND created_at <= ? ORDER BY created_at DESC LIMIT 1",
+                (iid, batch["created_at"]),
+            ).fetchone()
+            prior = dict(row) if row else None
         out_items.append(
             {
                 "lookup_id": lid,
+                "indicator_id": iid,
+                "verdict": verdict,
+                "prior_verdict": prior,
+                "malicious_count": len(by_outcome["malicious"]),
                 "type": item["type"],
                 "value": defang_url_scheme(item["value"]),
                 "state": state,
@@ -201,15 +216,19 @@ def batch_csv(batch_id: str) -> str | None:
         return None
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["indicator", "type", "source", "outcome", "status", "verdict", "summary", "lookup_id"])
+    w.writerow(["indicator", "type", "source", "outcome", "status", "verdict", "summary", "lookup_id", "analyst_verdict"])
     for item in view["items"]:
         if not item["sources"]:
-            w.writerow([item["value"], item["type"], "", "", item["state"], "", "", item["lookup_id"]])
+            w.writerow([item["value"], item["type"], "", "", item["state"], "", "", item["lookup_id"], _analyst(item)])
         for s in item["sources"]:
             if s["outcome"] is None:
                 continue  # link-only / skipped sources gave no answer
-            w.writerow([item["value"], item["type"], s["name"], s["outcome"], s["status"], s["verdict"] or "", _csv_safe(_defang_prose(s["summary"])), item["lookup_id"]])
+            w.writerow([item["value"], item["type"], s["name"], s["outcome"], s["status"], s["verdict"] or "", _csv_safe(_defang_prose(s["summary"])), item["lookup_id"], _analyst(item)])
     return buf.getvalue()
+
+
+def _analyst(item: dict[str, Any]) -> str:
+    return (item.get("verdict") or {}).get("verdict", "")
 
 
 def _defang_prose(text: str) -> str:

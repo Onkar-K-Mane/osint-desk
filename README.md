@@ -76,6 +76,18 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
 
+### Fast triage
+
+- **Your call from the keyboard:** on a lookup, `E` escalated, `F` false positive, `B` benign,
+  `M` monitoring. With several extracted IOCs the desk saves the call, marks the chip and jumps
+  to the next IOC without one; `J`/`K` move between IOCs. (`[` collapses the navigation.)
+- **Seen before:** a banner on every lookup shows your own earlier verdict (with its note and
+  when), earlier lookups, cases and tags, or says it is the first time. It is your history,
+  never a source score.
+- **Bulk import table:** a *Your call* column (with any earlier verdict), sort by most sources
+  malicious or undecided first, select rows (`X` or checkboxes) to set a verdict or add them to
+  a case in one go, and the same `J`/`K`/`E`/`F`/`B`/`M` keys with auto-advance.
+
 ### Cases, tags and notes
 
 **Cases** (`/cases`) group indicators under a title with an open/closed status, tags and one

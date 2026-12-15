@@ -112,6 +112,13 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Fast triage: `osint/triage.py` (`seen_before`, `triage_state`, `bulk_verdict`).
+  `/api/lookups/{id}` adds `seen` (verdicts at or before the lookup start, earlier lookups,
+  cases, tags, `new`); `GET /api/triage?lookups=` for chip marks; `POST /api/verdicts/bulk`;
+  `POST /api/cases/{id}/indicators` accepts `indicator_ids`. Batch items carry `indicator_id`,
+  `verdict`, `prior_verdict`, `malicious_count`; batch CSV adds `analyst_verdict`. Keys E/F/B/M
+  (verdict + advance), J/K; `b` no longer collapses the rail (`[` does). Batches and cases now
+  store times with `models.iso()` like the rest of the DB. Browser tests cover both flows.
 - Cases, tags and notes: `osint/cases.py`; tables `cases`, `case_indicators`, `tags(kind
   indicator|case, ref, tag)` in `db.SCHEMA`. Tags normalised (lowercase, dashes, `[a-z0-9._:/+-]`,
   40 chars, 20 per item). API: `/api/cases` CRUD, `/api/cases/{id}/indicators` (by

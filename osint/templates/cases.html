@@ -68,7 +68,7 @@
         <h3 id="ci-h">Indicators <span class="n" id="cd-count">{{ case.indicators | length }}</span></h3>
         <div class="case-add">
           <label class="sr-only" for="cd-add">Add an indicator</label>
-          <input type="text" id="cd-add" placeholder="Add an IP, domain, URL, hash or email" autocomplete="off" spellcheck="false">
+          <input type="text" id="cd-add" class="input" placeholder="Add an IP, domain, URL, hash or email" autocomplete="off" spellcheck="false">
           <button class="btn" type="button" id="cd-add-btn">Add</button>
         </div>
         <div class="case-ind-wrap" tabindex="0" role="region" aria-label="Case indicators">
@@ -82,7 +82,7 @@
         <h3 id="cnotes-h">Notes <span id="cd-saved" class="tos" role="status" aria-live="polite"></span></h3>
         <label class="field"><span>Tags</span><input type="text" id="cd-tags" value="{{ case.tags | join(', ') }}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="phishing, finance — Enter to save"></label>
         <label class="sr-only" for="cd-notes">Case notes</label>
-        <textarea id="cd-notes" class="case-notes" rows="18" maxlength="20000" placeholder="Timeline, findings, next steps… saved automatically">{{ case.notes }}</textarea>
+        <textarea id="cd-notes" class="input case-notes" rows="18" maxlength="20000" placeholder="Timeline, findings, next steps… saved automatically">{{ case.notes }}</textarea>
       </section>
     </div>
     <script type="application/json" id="case-data">{{ case | tojson }}</script>

@@ -56,9 +56,31 @@
     <button type="button" class="type-pill" data-bf="clean" aria-pressed="false"><span aria-hidden="true">○</span> Only no detections <span class="n" data-bn="clean"></span></button>
     <button type="button" class="type-pill" data-bf="error" aria-pressed="false"><span aria-hidden="true">⏱</span> Errors <span class="n" data-bn="error"></span></button>
   </div>
+  <div class="batch-actions" role="toolbar" aria-label="Triage selected indicators">
+    <label class="chk"><input type="checkbox" id="bt-all"> Select all shown</label>
+    <span id="bt-count" class="hint">0 selected</span>
+    <select id="bt-verdict" class="btn" aria-label="Set your call for the selected indicators">
+      <option value="">Set your call…</option>
+      <option value="escalated">Escalated</option>
+      <option value="false_positive">False positive</option>
+      <option value="benign">Benign</option>
+      <option value="monitoring">Monitoring</option>
+    </select>
+    <select id="bt-case" class="btn" aria-label="Add the selected indicators to a case">
+      <option value="">Add to case…</option>
+    </select>
+    <label class="bt-sort">Sort
+      <select id="bt-sort" class="btn">
+        <option value="input">Input order</option>
+        <option value="malicious">Most sources malicious first</option>
+        <option value="undecided">Undecided first</option>
+      </select>
+    </label>
+    <span class="tos triage-keys" aria-hidden="true"><kbd>J</kbd>/<kbd>K</kbd> move · <kbd>X</kbd> select · <kbd>E</kbd> <kbd>F</kbd> <kbd>B</kbd> <kbd>M</kbd> your call · <kbd>Enter</kbd> open</span>
+  </div>
   <div class="batch-wrap" tabindex="0" role="region" aria-label="Batch results">
     <table class="batch-table">
-      <thead><tr><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col">▲ Malicious</th><th scope="col">● Suspicious</th><th scope="col">ℹ Info</th><th scope="col">○ No detections</th><th scope="col">⏱ Errors</th></tr></thead>
+      <thead><tr><th scope="col"><span class="sr-only">Select</span></th><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col">Your call</th><th scope="col">▲ Malicious</th><th scope="col">● Suspicious</th><th scope="col">ℹ Info</th><th scope="col">○ No detections</th><th scope="col">⏱ Errors</th></tr></thead>
       <tbody id="batch-rows"></tbody>
     </table>
   </div>

@@ -13,7 +13,7 @@ import sqlite3
 from typing import Any
 
 from osint.db import active_analyst_verdict, get_conn, init_db, upsert_indicator
-from osint.models import utcnow
+from osint.models import iso, utcnow
 
 STATUSES = ("open", "closed")
 MAX_TITLE = 120
@@ -111,7 +111,7 @@ def create_case(title: Any, notes: Any = "", tags: Any = None) -> dict[str, Any]
     init_db()
     clean = _clean_title(title)
     normalized = normalize_tags(tags or [])
-    now = utcnow().isoformat()
+    now = iso(utcnow())
     c = get_conn()
     cur = c.execute(
         "INSERT INTO cases(title, status, notes, created_at, updated_at) VALUES (?, 'open', ?, ?, ?)",
@@ -141,7 +141,7 @@ def update_case(case_id: int, body: dict[str, Any]) -> dict[str, Any]:
     if "tags" in body:
         set_tags("case", case_id, body["tags"])
     c = get_conn()
-    fields["updated_at"] = utcnow().isoformat()
+    fields["updated_at"] = iso(utcnow())
     sets = ", ".join(f"{k}=?" for k in fields)  # keys come from the fixed names above
     c.execute(f"UPDATE cases SET {sets} WHERE id=?", (*fields.values(), case_id))
     c.commit()
@@ -237,7 +237,7 @@ def add_indicator(case_id: int, *, indicator_id: int | None = None, value: str =
     elif not indicator_exists(indicator_id):
         raise CaseError("No such indicator.")
     c = get_conn()
-    now = utcnow().isoformat()
+    now = iso(utcnow())
     c.execute("INSERT OR IGNORE INTO case_indicators(case_id, indicator_id, added_at) VALUES (?,?,?)", (case_id, indicator_id, now))
     c.execute("UPDATE cases SET updated_at=? WHERE id=?", (now, case_id))
     c.commit()
@@ -247,7 +247,7 @@ def add_indicator(case_id: int, *, indicator_id: int | None = None, value: str =
 def remove_indicator(case_id: int, indicator_id: int) -> dict[str, Any] | None:
     c = get_conn()
     c.execute("DELETE FROM case_indicators WHERE case_id=? AND indicator_id=?", (case_id, indicator_id))
-    c.execute("UPDATE cases SET updated_at=? WHERE id=?", (utcnow().isoformat(), case_id))
+    c.execute("UPDATE cases SET updated_at=? WHERE id=?", (iso(utcnow()), case_id))
     c.commit()
     return get_case(case_id)
 
