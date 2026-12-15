@@ -1284,6 +1284,142 @@
     });
   }
 
+  // ---- Phishing email (.eml) ----
+  function bufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+
+  async function analyseEmail(file) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return toast("That email is larger than 10 MB.");
+    toast("Reading " + file.name + "…");
+    let parsed;
+    try {
+      parsed = await api("/api/eml", { method: "POST", json: { filename: file.name, data: bufferToBase64(await file.arrayBuffer()) } });
+    } catch (e) {
+      return toast(e.message);
+    }
+    if (!parsed.indicators.length) {
+      state.email = parsed;
+      renderEmail(parsed);
+      return toast("No indicators found in that email.");
+    }
+    const text = parsed.indicators.map((i) => i.value).join("\n");
+    const input = $("#ioc");
+    if (input) input.value = text;
+    await submitLookup({ text: text, email: parsed });
+  }
+
+  function renderEmail(parsed) {
+    const box = $("#eml-panel");
+    if (!box) return;
+    box.textContent = "";
+    if (!parsed) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    $("#live") && $("#live").classList.remove("hidden");
+    $("#empty-state") && $("#empty-state").classList.add("hidden");
+    const head = el("div", { class: "eml-head" }, el("span", { class: "section-label", text: "Email" }), el("h2", { text: parsed.subject || "(no subject)" }));
+    const mk = el("button", { type: "button", class: "btn btn-sm", text: "Create case from this email" });
+    mk.addEventListener("click", () => emailCase(parsed));
+    head.appendChild(mk);
+    box.appendChild(head);
+    const facts = el("dl", { class: "eml-facts" });
+    const fact = (k, v) => {
+      if (!v) return;
+      facts.appendChild(el("dt", { text: k }));
+      facts.appendChild(typeof v === "string" ? el("dd", { text: v }) : el("dd", {}, v));
+    };
+    fact("Date", parsed.date);
+    const fromDom = ((parsed.addresses.find((a) => a.header === "From") || {}).address || "").split("@")[1] || "";
+    parsed.addresses.forEach((a) => {
+      const dom = a.address.split("@")[1] || "";
+      const dd = el("span", {}, (a.display ? a.display + " " : "") + "<" + defang(a.address) + ">");
+      if (a.header !== "From" && fromDom && dom !== fromDom) dd.appendChild(el("span", { class: "eml-note", text: " differs from the From domain" }));
+      fact(a.header, dd);
+    });
+    const auth = parsed.auth || {};
+    if (Object.keys(auth).length) {
+      const row = el("span", { class: "eml-auth" });
+      ["spf", "dkim", "dmarc", "arc"].forEach((m) => {
+        if (!auth[m]) return;
+        const r = auth[m];
+        const kind = r === "pass" ? "pass" : ["fail", "softfail", "permerror", "temperror"].includes(r) ? "fail" : "neutral";
+        const mark = kind === "pass" ? "✓ " : kind === "fail" ? "✗ " : "– ";
+        row.appendChild(el("span", { class: "eml-chip " + kind }, mark + m.toUpperCase() + " " + r));
+      });
+      fact("Authentication", row);
+    } else fact("Authentication", "No Authentication-Results header");
+    if (parsed.attachments.length) {
+      const list = el("span", { class: "eml-att" });
+      parsed.attachments.forEach((a) =>
+        list.appendChild(el("span", { class: "eml-att-row" }, el("strong", { text: a.filename }), " " + a.content_type + " · " + Math.max(1, Math.round(a.size / 1024)) + " KB · sha256 " + a.sha256.slice(0, 16) + "…"))
+      );
+      fact("Attachments", list);
+    }
+    if ((parsed.ipv6_in_headers || []).length) fact("IPv6 in headers", parsed.ipv6_in_headers.join(", ") + " (listed, not looked up)");
+    box.appendChild(facts);
+    const iocs = el("ul", { class: "eml-iocs" });
+    parsed.indicators.forEach((i) => {
+      const lu = (state.lookups || []).find((l) => l.value === i.value);
+      const v = lu ? el("button", { type: "button", class: "linklike", text: defang(i.value) }) : el("span", { text: defang(i.value) });
+      if (lu) v.addEventListener("click", () => focusLookup(lu));
+      iocs.appendChild(el("li", {}, el("span", { class: "type-label t-" + i.type, "data-type": i.type, text: i.type }), " ", v, el("span", { class: "eml-label", text: " — " + i.labels.join(", ") + (i.detail ? " (" + i.detail + ")" : "") })));
+    });
+    box.appendChild(el("details", { class: "eml-details", open: parsed.indicators.length <= 12 }, el("summary", { text: parsed.indicators.length + " indicators and where each came from" }), iocs));
+  }
+
+  async function emailCase(parsed) {
+    const title = (window.prompt("Title for the new case", "Phish: " + (parsed.subject || "(no subject)").slice(0, 100)) || "").trim();
+    if (!title) return;
+    const auth = parsed.auth || {};
+    const notes = [
+      "Email: " + (parsed.subject || "(no subject)"),
+      "Date: " + (parsed.date || "?"),
+    ]
+      .concat(parsed.addresses.map((a) => a.header + ": " + defang(a.address)))
+      .concat(Object.keys(auth).length ? ["Authentication: " + Object.keys(auth).map((k) => k.toUpperCase() + " " + auth[k]).join(", ")] : [])
+      .concat(parsed.attachments.map((a) => "Attachment: " + a.filename + " (" + a.content_type + ") sha256 " + a.sha256))
+      .join("\n");
+    try {
+      const c = await api("/api/cases", { method: "POST", json: { title: title, notes: notes, tags: "phishing", values: parsed.indicators.map((i) => i.value) } });
+      toast("Case created with " + c.indicators.length + " indicators");
+      setTimeout(() => (location.href = c.url), 600);
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  function initEmail() {
+    const pick = $("#eml-pick");
+    if (!pick) return;
+    const file = $("#eml-file");
+    pick.addEventListener("click", () => file.click());
+    file.addEventListener("change", () => {
+      const f = file.files && file.files[0];
+      file.value = "";
+      analyseEmail(f);
+    });
+    const form = $("#investigate-form");
+    if (form) {
+      form.addEventListener("dragover", (e) => {
+        if ([...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) e.preventDefault();
+      });
+      form.addEventListener("drop", (e) => {
+        const f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        e.preventDefault();
+        if (/\.eml$/i.test(f.name) || f.type === "message/rfc822") analyseEmail(f);
+        else toast("Drop an .eml file, or use Bulk import for CSV and text lists.");
+      });
+    }
+  }
+
   async function submitLookup(opts) {
     opts = opts || {};
     const input = $("#ioc");
@@ -1337,6 +1473,8 @@
     renderExtracted(data.lookups);
     renderCaseBoard(data.lookups);
     renderHunt(data.hunt);
+    state.email = opts.email || null;
+    renderEmail(state.email);
     focusLookup(data.lookups[0]);
     if (data.lookups.length > 1) loadTriage(data.lookups, 5);
     history.replaceState({}, "", "/lookup/" + state.current);
@@ -2867,6 +3005,7 @@
     initMaintain();
     initHistory();
     initOrg();
+    initEmail();
     initCases();
     refreshQuota();
   });
