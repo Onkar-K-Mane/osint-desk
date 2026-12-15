@@ -26,7 +26,12 @@ step, no frontend framework, no accounts, no Redis.
 | UI | `osint/templates/`, `osint/static/js/app.js` (investigate/stream/cards), `osint/static/js/ux.js` (palette, help, density, report export, connection banner, drafts), `osint/static/js/boot.js` (theme/density before paint), `osint/static/css/app.css` |
 
 ## Sources
-32 entries in `sources.yaml`: 20 `api`, 2 `local`, 10 `link_only`. Adding an API source =
+38 entries in `sources.yaml`: 26 `api`, 2 `local`, 10 `link_only`.
+Blocklist feeds (`feodo`, `et_compromised`, `cins_army`, `tor_exit`) subclass
+`providers/feeds.py:FeedProvider`: the list is downloaded at most hourly into memory (stale copy
+kept on failure), lookups are local, and only the hit plus feed metadata is stored as raw.
+A miss is `not_found`, never benign. `key_optional: true` in `sources.yaml` (Pulsedive) means the
+source runs without its key; it is not counted in the API-keys chip. Adding an API source =
 yaml entry + provider module + tests; link-only = yaml entry only. Cache is ~60 min per
 source unless overridden in `sources.yaml`.
 
@@ -107,6 +112,9 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- New sources: SANS ISC, Pulsedive (optional key, keyless calls spaced 1.1 s), Feodo Tracker
+  (online C2 = malicious, offline = suspicious), ET compromised, CINS Army, Tor exit list.
+  Fixed `get_provider` skipping `_load_all` when one provider module had been imported directly.
 - Colab one-cell quick start (`osint/colab.py`, notebook "Quick start" cell): desk + protected
   Cloudflare quick tunnel; the step-by-step start cell now reuses `osint.colab.start_desk`.
 - Optional access passphrase (`osint/access.py`, `/login`, `/logout`, `/api/access`, Maintain card,
