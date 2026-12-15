@@ -625,30 +625,35 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": "unknown provider"}, status_code=404)
         if "key" in body and spec.key_env:
             write_secret(spec.key_env, str(body.get("key") or ""))
-        c = get_conn()
         enabled = body.get("enabled")
         auto = body.get("auto_query")
         mal = body.get("malicious_at")
         sus = body.get("suspicious_at")
-        c.execute(
-            """
-            INSERT INTO provider_settings(provider, enabled, auto_query, malicious_at, suspicious_at)
-            VALUES (?,?,?,?,?)
-            ON CONFLICT(provider) DO UPDATE SET
-              enabled=COALESCE(excluded.enabled, enabled),
-              auto_query=COALESCE(excluded.auto_query, auto_query),
-              malicious_at=COALESCE(excluded.malicious_at, malicious_at),
-              suspicious_at=COALESCE(excluded.suspicious_at, suspicious_at)
-            """,
-            (
-                pid,
-                None if enabled is None else int(bool(enabled)),
-                None if auto is None else int(bool(auto)),
-                None if mal is None else float(mal),
-                None if sus is None else float(sus),
-            ),
-        )
-        c.commit()
+        if any(v is not None for v in (enabled, auto, mal, sus)):
+            # A key-only save sends no settings: write nothing then. A new row needs a
+            # value for `enabled` (NOT NULL); an existing row keeps its own unless one is sent.
+            en = None if enabled is None else int(bool(enabled))
+            c = get_conn()
+            c.execute(
+                """
+                INSERT INTO provider_settings(provider, enabled, auto_query, malicious_at, suspicious_at)
+                VALUES (?, COALESCE(?, 1), ?, ?, ?)
+                ON CONFLICT(provider) DO UPDATE SET
+                  enabled=COALESCE(?, enabled),
+                  auto_query=COALESCE(excluded.auto_query, auto_query),
+                  malicious_at=COALESCE(excluded.malicious_at, malicious_at),
+                  suspicious_at=COALESCE(excluded.suspicious_at, suspicious_at)
+                """,
+                (
+                    pid,
+                    en,
+                    None if auto is None else int(bool(auto)),
+                    None if mal is None else float(mal),
+                    None if sus is None else float(sus),
+                    en,
+                ),
+            )
+            c.commit()
         if mal is not None:
             spec.verdict.malicious_at = float(mal)
         if sus is not None:
