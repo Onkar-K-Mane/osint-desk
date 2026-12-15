@@ -1900,6 +1900,129 @@
       });
   }
 
+  // ---- Bulk import ----
+  function initBatchNew() {
+    const start = $("#batch-start");
+    if (!start) return;
+    const out = $("#batch-out");
+    const file = $("#batch-file");
+    const drop = $("#batch-drop");
+    let picked = null;
+    const say = (m) => {
+      if (out) out.textContent = m;
+    };
+    const take = (f) => {
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) {
+        say("That file is larger than 5 MB.");
+        return;
+      }
+      picked = f;
+      if ($("#batch-name") && !$("#batch-name").value) $("#batch-name").value = f.name;
+      say("Selected " + f.name + ".");
+    };
+    $("#batch-pick").addEventListener("click", () => file.click());
+    file.addEventListener("change", () => take(file.files && file.files[0]));
+    ["dragenter", "dragover"].forEach((ev) =>
+      drop.addEventListener(ev, (e) => {
+        e.preventDefault();
+        drop.classList.add("over");
+      })
+    );
+    ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("over")));
+    drop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      take(e.dataTransfer.files && e.dataTransfer.files[0]);
+    });
+    start.addEventListener("click", async () => {
+      const pasted = $("#batch-text").value.trim();
+      if (!picked && !pasted) {
+        say("Choose a file or paste indicators first.");
+        return;
+      }
+      start.disabled = true;
+      say("Starting…");
+      try {
+        const d = await api("/api/batches", {
+          method: "POST",
+          json: {
+            filename: picked ? picked.name : "pasted.txt",
+            text: picked ? await picked.text() : pasted,
+            name: $("#batch-name").value,
+            keyless_only: $("#batch-keyless").checked,
+          },
+        });
+        location.href = d.url;
+      } catch (err) {
+        say(err.message);
+        start.disabled = false;
+      }
+    });
+  }
+
+  function initBatchView() {
+    const node = $("#batch-data");
+    if (!node) return;
+    let view = JSON.parse(node.textContent);
+    let filter = "all";
+    const COLS = ["malicious", "suspicious", "info", "clean", "error"];
+    const matches = (it) => {
+      if (filter === "all") return true;
+      if (filter === "clean") return it.state !== "running" && it.outcomes.clean.length && !it.outcomes.malicious.length && !it.outcomes.suspicious.length;
+      return it.outcomes[filter].length > 0;
+    };
+    function cell(kind, names) {
+      if (!names.length) return el("td", { class: "bc-empty" }, "—");
+      return el("td", { class: "bc bc-" + kind, title: names.join(", ") }, el("strong", { text: String(names.length) }), " ", el("span", { class: "bc-names", text: names.join(", ") }));
+    }
+    function render() {
+      const rows = $("#batch-rows");
+      rows.textContent = "";
+      const counts = { all: view.items.length };
+      COLS.forEach((k) => (counts[k] = 0));
+      view.items.forEach((it) => {
+        COLS.forEach((k) => {
+          if (k === "clean") {
+            if (it.state !== "running" && it.outcomes.clean.length && !it.outcomes.malicious.length && !it.outcomes.suspicious.length) counts.clean++;
+          } else if (it.outcomes[k].length) counts[k]++;
+        });
+        if (!matches(it)) return;
+        const tr = el(
+          "tr",
+          { class: it.state === "running" ? "running" : "" },
+          el("td", { class: "bv" }, el("a", { href: "/lookup/" + it.lookup_id, text: it.value }), it.state === "running" ? el("span", { class: "hint", text: " running…" }) : null),
+          el("td", {}, el("span", { class: "t t-" + it.type, text: it.type }))
+        );
+        COLS.forEach((k) => tr.appendChild(cell(k, it.outcomes[k])));
+        rows.appendChild(tr);
+      });
+      $$("[data-bn]").forEach((n) => (n.textContent = counts[n.getAttribute("data-bn")]));
+      $("#batch-progress").textContent = view.done + " of " + view.total + " done";
+    }
+    $$("[data-bf]").forEach((b) =>
+      b.addEventListener("click", () => {
+        filter = b.getAttribute("data-bf");
+        $$("[data-bf]").forEach((x) => {
+          x.classList.toggle("on", x === b);
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
+        render();
+      })
+    );
+    render();
+    const poll = async () => {
+      if (view.done >= view.total) return;
+      try {
+        view = await api("/api/batches/" + view.id);
+        render();
+      } catch (err) {
+        /* keep the last view; try again */
+      }
+      setTimeout(poll, 2500);
+    };
+    setTimeout(poll, 1500);
+  }
+
   function initKeyVault() {
     const dl = $("#kv-download");
     if (!dl) return;
@@ -2088,6 +2211,8 @@
     $("#bulk-copy") && $("#bulk-copy").addEventListener("click", copyBulk);
     $$(".js-save-key").forEach((b) => b.addEventListener("click", () => saveKey(b.getAttribute("data-id"))));
     initKeyVault();
+    initBatchNew();
+    initBatchView();
     const prefill = new URLSearchParams(location.search).get("prefill");
     if (prefill && $("#ioc")) {
       $("#ioc").value = prefill;

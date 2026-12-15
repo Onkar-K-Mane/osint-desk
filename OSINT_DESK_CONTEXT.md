@@ -112,6 +112,12 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Bulk import: `osint/batch.py` with tables `batches` / `batch_items` (created by
+  `batch.ensure_schema`). `POST /api/batches` (CSV cells split, max 500 indicators, 5 MB),
+  lookups via `run_lookup(trigger=bulk)` with a semaphore of 4; optional `skip_keyed` skips
+  sources whose key is required (`skip_reason=bulk_keyless`). `GET /api/batches/{id}` gives
+  per-indicator source names grouped by outcome (same mapping as `badgeKind`); export CSV is
+  long format, defanged, formula-safe. Pages `/batch`, `/batch/{id}` (polls every 2.5 s).
 - Key persistence: `osint/keyvault.py` (`POST /api/keys/backup` returns a scrypt + AES-256-GCM
   file of known secret names only; `POST /api/keys/restore` writes them back, bounded KDF
   parameters, names-only responses, re-grants the access cookie if the passphrase changed),
