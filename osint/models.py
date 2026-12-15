@@ -22,6 +22,7 @@ class LookupTrigger(str, Enum):
     REFRESH = "refresh"
     AUTO_CHILD = "auto_child"
     BULK = "bulk"
+    WATCH = "watch"
 
 
 class ResultStatus(str, Enum):
