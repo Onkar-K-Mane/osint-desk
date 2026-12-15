@@ -1099,6 +1099,7 @@
         if (b.indicator) {
           state.indicatorId = b.indicator.id;
           renderAnalyst(b.analyst, b.analyst_history);
+          renderOrg(b.tags, b.cases);
         }
         if (b.results && b.results.length) {
           state.results[lu.lookup_id] = b.results;
@@ -1320,7 +1321,9 @@
     items.forEach((it) => {
       const a = el("a", { class: "hist", href: "/?prefill=" + encodeURIComponent(it.value) });
       a.appendChild(el("span", { class: "t t-" + (it.type || ""), text: it.type || "" }));
-      a.appendChild(el("span", { class: "v", text: defang(it.value || "") }));
+      const v = el("span", { class: "v", text: defang(it.value || "") });
+      (it.tags || []).forEach((t) => v.append(" ", el("span", { class: "tag-chip", text: "#" + t })));
+      a.appendChild(v);
       const when = relTime(it.last_seen);
       let meta = (it.lookup_count || 0) + " lookup" + (it.lookup_count === 1 ? "" : "s");
       if (when && when.label) meta += " · " + when.label;
@@ -1333,6 +1336,7 @@
   function initHistory() {
     const q = $("#hist-q");
     const type = $("#hist-type");
+    const tagSel = $("#hist-tag");
     if (!q && !type) return;
     const form = $("#hist-form");
     if (form) {
@@ -1343,6 +1347,7 @@
       const qs = new URLSearchParams();
       if (q && q.value.trim()) qs.set("q", q.value.trim());
       if (type && type.value) qs.set("type", type.value);
+      if (tagSel && tagSel.value) qs.set("tag", tagSel.value);
       const url = "/api/search" + (qs.toString() ? "?" + qs.toString() : "");
       api(url)
         .then((d) => paintHistory(d.items || []))
@@ -1357,6 +1362,7 @@
       });
     }
     if (type) type.addEventListener("change", go);
+    if (tagSel) tagSel.addEventListener("change", go);
   }
 
   async function copyIocs() {
@@ -1427,6 +1433,238 @@
     (history || []).slice(0, 4).forEach((h) => {
       const t = relTime(h.created_at);
       hist.appendChild(el("p", { class: "tos", text: (t.label || "") + " · " + h.verdict.replace(/_/g, " ") + (h.note ? " — " + h.note : "") }));
+    });
+  }
+
+  // ---- Tags and cases on the lookup page ----
+  function renderOrg(tags, cases) {
+    const box = $("#ind-org");
+    if (!box || !state.indicatorId) return;
+    box.classList.remove("hidden");
+    const input = $("#ind-tags");
+    input.value = (tags || []).join(", ");
+    input.dataset.saved = input.value;
+    const list = $("#ind-cases");
+    list.textContent = "";
+    (cases || []).forEach((c) =>
+      list.appendChild(el("a", { class: "case-link", href: "/cases/" + c.id }, el("span", { class: "tag-chip", text: c.status }), " " + c.title))
+    );
+    loadCasePicker(cases || []);
+  }
+
+  async function loadCasePicker(member) {
+    const pick = $("#case-pick");
+    if (!pick) return;
+    const inCase = new Set(member.map((c) => c.id));
+    let open = [];
+    try {
+      open = (await api("/api/cases?status=open")).cases || [];
+    } catch (e) {
+      /* the picker still offers a new case */
+    }
+    pick.textContent = "";
+    pick.appendChild(el("option", { value: "", text: "Add to case…" }));
+    open.filter((c) => !inCase.has(c.id)).forEach((c) => pick.appendChild(el("option", { value: String(c.id), text: c.title })));
+    pick.appendChild(el("option", { value: "__new", text: "New case…" }));
+  }
+
+  async function saveIndicatorTags() {
+    const input = $("#ind-tags");
+    if (!input || !state.indicatorId || input.value === input.dataset.saved) return;
+    try {
+      const d = await api("/api/indicators/" + state.indicatorId + "/tags", { method: "PUT", json: { tags: input.value } });
+      input.value = d.tags.join(", ");
+      input.dataset.saved = input.value;
+      toast(d.tags.length ? "Tags saved" : "Tags cleared");
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  async function addToCase() {
+    const pick = $("#case-pick");
+    const choice = pick.value;
+    pick.value = "";
+    if (!choice || !state.indicatorId) return;
+    try {
+      if (choice === "__new") {
+        const title = (window.prompt("Title for the new case") || "").trim();
+        if (!title) return;
+        await api("/api/cases", { method: "POST", json: { title: title, indicator_id: Number(state.indicatorId) } });
+      } else {
+        await api("/api/cases/" + choice + "/indicators", { method: "POST", json: { indicator_id: Number(state.indicatorId) } });
+      }
+      const d = await api("/api/indicators/" + state.indicatorId + "/tags");
+      renderOrg(d.tags, d.cases);
+      toast("Added to case");
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  function initOrg() {
+    const input = $("#ind-tags");
+    if (!input) return;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveIndicatorTags();
+      }
+    });
+    input.addEventListener("blur", saveIndicatorTags);
+    $("#case-pick").addEventListener("change", addToCase);
+  }
+
+  // ---- Cases page ----
+  function initCases() {
+    const create = $("#case-create");
+    if (create) {
+      const go = async () => {
+        const out = $("#case-out");
+        try {
+          const d = await api("/api/cases", { method: "POST", json: { title: $("#case-title").value, tags: $("#case-tags").value } });
+          location.href = d.url;
+        } catch (e) {
+          out.textContent = e.message;
+        }
+      };
+      create.addEventListener("click", go);
+      $("#case-title").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") go();
+      });
+    }
+    const root = $("#case-page");
+    if (!root) return;
+    let caseData = JSON.parse($("#case-data").textContent);
+    const id = caseData.id;
+    const saved = $("#cd-saved");
+    const put = async (body, what) => {
+      try {
+        caseData = await api("/api/cases/" + id, { method: "PUT", json: body });
+        if (saved) saved.textContent = what + " saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        return caseData;
+      } catch (e) {
+        if (saved) saved.textContent = e.message;
+        toast(e.message);
+        return null;
+      }
+    };
+    const verdictLabel = (a) => (a && a.verdict ? a.verdict.replace(/_/g, " ") : "—");
+    function rows() {
+      const body = $("#cd-rows");
+      body.textContent = "";
+      $("#cd-count").textContent = caseData.indicators.length;
+      if (!caseData.indicators.length) {
+        body.appendChild(el("tr", {}, el("td", { colspan: "5", class: "bc-empty", text: "No indicators yet. Add one above or from a lookup." })));
+        return;
+      }
+      caseData.indicators.forEach((it) => {
+        const link = it.last_lookup_id ? "/lookup/" + it.last_lookup_id : "/?prefill=" + encodeURIComponent(it.value);
+        const remove = el("button", { type: "button", class: "btn btn-sm", "aria-label": "Remove " + defang(it.value) + " from this case", text: "Remove" });
+        remove.addEventListener("click", async () => {
+          try {
+            caseData = await api("/api/cases/" + id + "/indicators/" + it.id, { method: "DELETE" });
+            rows();
+          } catch (e) {
+            toast(e.message);
+          }
+        });
+        body.appendChild(
+          el(
+            "tr",
+            {},
+            el("td", { class: "bv" }, el("a", { href: link, text: defang(it.value) }), it.last_lookup_id ? null : el("span", { class: "hint", text: " not looked up yet" })),
+            el("td", {}, el("span", { class: "t t-" + it.type, text: it.type })),
+            el("td", { text: verdictLabel(it.analyst) }),
+            el("td", {}, ...(it.tags || []).map((t) => el("span", { class: "tag-chip", text: "#" + t }))),
+            el("td", {}, remove)
+          )
+        );
+      });
+    }
+    rows();
+    const add = async () => {
+      const input = $("#cd-add");
+      const value = input.value.trim();
+      if (!value) return;
+      try {
+        caseData = await api("/api/cases/" + id + "/indicators", { method: "POST", json: { value: value } });
+        input.value = "";
+        rows();
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+    $("#cd-add-btn").addEventListener("click", add);
+    $("#cd-add").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") add();
+    });
+    const title = $("#cd-title");
+    title.addEventListener("change", async () => {
+      const d = await put({ title: title.value }, "Title");
+      if (d) document.title = d.title + " — Cases";
+    });
+    const tags = $("#cd-tags");
+    const saveTags = async () => {
+      const d = await put({ tags: tags.value }, "Tags");
+      if (d) tags.value = d.tags.join(", ");
+    };
+    tags.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveTags();
+      }
+    });
+    tags.addEventListener("change", saveTags);
+    const notes = $("#cd-notes");
+    let timer = 0;
+    let last = notes.value;
+    const saveNotes = async () => {
+      clearTimeout(timer);
+      if (notes.value === last) return;
+      const value = notes.value;
+      if (await put({ notes: value }, "Notes")) last = value;
+    };
+    notes.addEventListener("input", () => {
+      clearTimeout(timer);
+      if (saved) saved.textContent = "Editing…";
+      timer = setTimeout(saveNotes, 1200);
+    });
+    notes.addEventListener("blur", saveNotes);
+    window.addEventListener("beforeunload", (e) => {
+      if (notes.value !== last) {
+        saveNotes();
+        e.preventDefault();
+      }
+    });
+    const statusBtn = $("#cd-status");
+    statusBtn.addEventListener("click", async () => {
+      const next = caseData.status === "open" ? "closed" : "open";
+      const d = await put({ status: next }, "Status");
+      if (!d) return;
+      statusBtn.textContent = d.status === "closed" ? "Reopen" : "Close case";
+      const lbl = $("#cd-status-label");
+      lbl.textContent = d.status;
+      lbl.className = "tag-chip case-status-" + d.status;
+    });
+    $("#cd-copy").addEventListener("click", async () => {
+      await saveNotes();
+      try {
+        const res = await fetch("/api/cases/" + id + "/report.md", { credentials: "same-origin" });
+        if (!res.ok) throw new Error(res.statusText);
+        writeClip(await res.text());
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+    $("#cd-delete").addEventListener("click", async () => {
+      if (!window.confirm("Delete this case and its notes? The indicators and their lookups stay in history.")) return;
+      try {
+        await api("/api/cases/" + id, { method: "DELETE" });
+        location.href = "/cases";
+      } catch (e) {
+        toast(e.message);
+      }
     });
   }
 
@@ -2235,6 +2473,10 @@
           renderExtracted([lu]);
           renderCaseBoard([lu]);
           if (b.analyst) renderAnalyst(b.analyst, b.analyst_history);
+          if (ind.id) {
+            state.indicatorId = ind.id;
+            renderOrg(b.tags, b.cases);
+          }
         })
         .catch(() => attachStream(resume, $("#cards")));
     }
@@ -2242,6 +2484,8 @@
     initBulk();
     initMaintain();
     initHistory();
+    initOrg();
+    initCases();
     refreshQuota();
   });
 })();

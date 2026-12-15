@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ case.title ~ ' — ' if case else '' }}Cases — {{ app_name }}{% endblock %}
+{% block content %}
+{% if not case %}
+  <header class="page-head compact">
+    <div>
+      <h1>Cases</h1>
+      <p>Group indicators into a case, tag it, and keep your notes in one place. Add indicators here or from any lookup ("Your call" → Add to case).</p>
+    </div>
+  </header>
+  <section class="card case-new" aria-labelledby="cn-h">
+    <h3 id="cn-h">New case</h3>
+    <div class="case-new-row">
+      <label class="field"><span>Title</span><input type="text" id="case-title" maxlength="120" placeholder="e.g. INC-2291 credential phish"></label>
+      <label class="field"><span>Tags</span><input type="text" id="case-tags" maxlength="600" placeholder="phishing, finance" autocomplete="off" spellcheck="false"></label>
+      <button class="btn btn-primary" type="button" id="case-create">Create case</button>
+    </div>
+    <p id="case-out" class="tos" role="status" aria-live="polite"></p>
+  </section>
+  <form class="search case-filter" method="get" action="/cases">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search titles and notes" aria-label="Search cases" autocomplete="off">
+    <select name="status" class="btn" aria-label="Status">
+      <option value="">Open and closed</option>
+      <option value="open" {{ 'selected' if fstatus == 'open' else '' }}>Open</option>
+      <option value="closed" {{ 'selected' if fstatus == 'closed' else '' }}>Closed</option>
+    </select>
+    <select name="tag" class="btn" aria-label="Tag">
+      <option value="">All tags</option>
+      {% for t in all_tags if t.cases %}
+        <option value="{{ t.tag }}" {{ 'selected' if ftag == t.tag else '' }}>#{{ t.tag }} ({{ t.cases }})</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">Filter</button>
+  </form>
+  <div class="history-list">
+    {% if not cases %}
+      <div class="empty compact"><p>{{ 'No cases match.' if (q or fstatus or ftag) else 'No cases yet. Create one above.' }}</p></div>
+    {% endif %}
+    {% for c in cases %}
+      <a class="hist case-row{{ ' closed' if c.status == 'closed' else '' }}" href="/cases/{{ c.id }}">
+        <span class="t case-status-{{ c.status }}">{{ c.status }}</span>
+        <span class="v case-title">{{ c.title }}{% for t in c.tags %} <span class="tag-chip">#{{ t }}</span>{% endfor %}</span>
+        <span class="meta">{{ c.indicator_count }} indicator{{ '' if c.indicator_count == 1 else 's' }} · <time datetime="{{ c.updated_at }}" title="{{ c.updated_at | short_dt }}">{{ c.updated_at | short_dt }}</time></span>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div id="case-page" data-case-id="{{ case.id }}">
+    <header class="page-head compact case-head">
+      <div class="case-head-main">
+        <label class="sr-only" for="cd-title">Case title</label>
+        <input type="text" id="cd-title" class="case-title-input" value="{{ case.title }}" maxlength="120">
+        <p>
+          <span class="tag-chip case-status-{{ case.status }}" id="cd-status-label">{{ case.status }}</span>
+          · created <time datetime="{{ case.created_at }}">{{ case.created_at | short_dt }}</time>
+          · <a href="/cases">all cases</a>
+        </p>
+      </div>
+      <div class="composer-actions">
+        <button class="btn" type="button" id="cd-status" data-status="{{ case.status }}">{{ 'Reopen' if case.status == 'closed' else 'Close case' }}</button>
+        <button class="btn" type="button" id="cd-copy">Copy report</button>
+        <a class="btn" href="/api/cases/{{ case.id }}/report.md">Download .md</a>
+        <button class="btn btn-danger" type="button" id="cd-delete">Delete</button>
+      </div>
+    </header>
+    <div class="case-grid">
+      <section class="card case-block" aria-labelledby="ci-h">
+        <h3 id="ci-h">Indicators <span class="n" id="cd-count">{{ case.indicators | length }}</span></h3>
+        <div class="case-add">
+          <label class="sr-only" for="cd-add">Add an indicator</label>
+          <input type="text" id="cd-add" placeholder="Add an IP, domain, URL, hash or email" autocomplete="off" spellcheck="false">
+          <button class="btn" type="button" id="cd-add-btn">Add</button>
+        </div>
+        <div class="case-ind-wrap" tabindex="0" role="region" aria-label="Case indicators">
+          <table class="batch-table case-ind">
+            <thead><tr><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col">Your call</th><th scope="col">Tags</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody id="cd-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card case-block" aria-labelledby="cnotes-h">
+        <h3 id="cnotes-h">Notes <span id="cd-saved" class="tos" role="status" aria-live="polite"></span></h3>
+        <label class="field"><span>Tags</span><input type="text" id="cd-tags" value="{{ case.tags | join(', ') }}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="phishing, finance — Enter to save"></label>
+        <label class="sr-only" for="cd-notes">Case notes</label>
+        <textarea id="cd-notes" class="case-notes" rows="18" maxlength="20000" placeholder="Timeline, findings, next steps… saved automatically">{{ case.notes }}</textarea>
+      </section>
+    </div>
+    <script type="application/json" id="case-data">{{ case | tojson }}</script>
+  </div>
+{% endif %}
+{% endblock %}

@@ -118,6 +118,13 @@
             <input type="text" id="av-note" placeholder="Note for this indicator" aria-label="Analyst note" maxlength="500" disabled>
           </div>
           <div id="av-history" class="av-history"></div>
+          <div id="ind-org" class="ind-org hidden">
+            <label class="field"><span>Tags</span><input type="text" id="ind-tags" placeholder="phishing, apt-29 — Enter to save" maxlength="600" autocomplete="off" spellcheck="false"></label>
+            <div id="ind-cases" class="ind-cases" aria-live="polite"></div>
+            <select id="case-pick" class="btn" aria-label="Add this indicator to a case">
+              <option value="">Add to case…</option>
+            </select>
+          </div>
         </div>
         <div id="link-only" class="side-block link-rail hidden" aria-label="Query in source"></div>
       </aside>
