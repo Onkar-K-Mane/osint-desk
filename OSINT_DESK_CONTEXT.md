@@ -20,7 +20,7 @@ step, no frontend framework, no accounts, no Redis.
 | Verdicts | `osint/verdict.py` (per-source score to verdict), `summary.py` (decision card) |
 | Providers | `osint/providers/<id>.py` + `sources.yaml` |
 | AI | `osint/ai.py` (chat, extract, assess, ticket, explain), `osint/ai_providers.py` (presets, OpenAI-compatible httpx client, Claude via the `anthropic` SDK) |
-| Storage | `osint/db.py`; secrets in `secrets.env` |
+| Storage | `osint/db.py`; secrets in `secrets.env`; `osint/keyvault.py` encrypted key backup |
 | Security | `osint/security.py` (Host/Origin checks, CSRF, headers, CSP), `osint/access.py` (optional access passphrase) |
 | Browser extension | `extension/` (MV3 thin client of the desk API: popup, context menus, omnibox; see `extension/README.md`) |
 | UI | `osint/templates/`, `osint/static/js/app.js` (investigate/stream/cards), `osint/static/js/ux.js` (palette, help, density, report export, connection banner, drafts), `osint/static/js/boot.js` (theme/density before paint), `osint/static/css/app.css` |
@@ -112,6 +112,12 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Key persistence: `osint/keyvault.py` (`POST /api/keys/backup` returns a scrypt + AES-256-GCM
+  file of known secret names only; `POST /api/keys/restore` writes them back, bounded KDF
+  parameters, names-only responses, re-grants the access cookie if the passphrase changed),
+  Providers "Keep your keys" card (warns when the data folder is Colab's ephemeral one), and
+  `colab.adopt_local_data` (first Quick start run on a new folder, e.g. Drive, copies
+  secrets.env, session.secret, ai.json and the SQLite DB via the backup API; never overwrites).
 - AI providers: presets for Local/Ollama, OpenAI, Gemini (OpenAI-compatible endpoint), Grok,
   Claude (official `anthropic` SDK, Messages API), DeepSeek and custom. `ai.json` stores
   `provider`; keys are per provider (`ai_providers.KEY_ENVS`); hosted presets ignore a stored

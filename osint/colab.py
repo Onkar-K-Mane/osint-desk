@@ -100,6 +100,35 @@ def start_desk(first_port: int | None = None) -> int:
     return port
 
 
+# ---------------------------------------------------------------- data folder
+
+LOCAL_DATA = Path("/content/osint-desk-data")  # the default Colab data folder (wiped on restart)
+ADOPT_FILES = ("secrets.env", "session.secret", "ai.json")
+
+
+def adopt_local_data(src: Path = LOCAL_DATA, dest: Path | None = None) -> list[str]:
+    """First run with a new data folder (e.g. Google Drive): copy keys, settings and history
+    from the default folder so nothing has to be entered again. Never overwrites."""
+    dest = dest or DATA_DIR
+    if src.resolve() == dest.resolve() or not src.is_dir() or (dest / "secrets.env").exists():
+        return []
+    dest.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for name in ADOPT_FILES:
+        if (src / name).is_file() and not (dest / name).exists():
+            shutil.copy2(src / name, dest / name)
+            os.chmod(dest / name, 0o600)
+            copied.append(name)
+    db = src / "osint.sqlite3"
+    if db.is_file() and not (dest / "osint.sqlite3").exists():
+        import sqlite3
+
+        with sqlite3.connect(db) as source, sqlite3.connect(dest / "osint.sqlite3") as target:
+            source.backup(target)  # consistent copy even while the old desk has it open
+        copied.append("osint.sqlite3")
+    return copied
+
+
 # ---------------------------------------------------------------- secrets
 
 
@@ -279,6 +308,9 @@ def colab_proxy_url(port: int) -> str | None:
 
 def quick_start(tunnel: bool = True, first_port: int | None = None, prompt: Callable[[str], str] = getpass) -> dict:
     """Start (or reuse) the desk and, if asked, a passphrase-protected public tunnel."""
+    adopted = adopt_local_data()
+    if adopted:
+        print(f"Copied {', '.join(adopted)} from {LOCAL_DATA} to {DATA_DIR}.")
     ensure_data_dir()
     load_secrets()
     loaded = load_colab_secrets(api_key_names())

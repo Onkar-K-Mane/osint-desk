@@ -7,6 +7,31 @@
       <p>Keys are written to a local secrets file, never the database, never returned. Free sources only.</p>
     </div>
   </header>
+  <section class="card keys-vault" aria-labelledby="kv-h">
+    <h3 id="kv-h"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Keep your keys</h3>
+    {% if data_ephemeral %}
+    <p class="kv-warn" role="note"><span aria-hidden="true">⚠ </span>Keys are saved in <code>{{ data_dir }}</code>, which Colab wipes when the runtime restarts. Use one of these so you only enter them once:</p>
+    {% else %}
+    <p class="tos">Keys are saved in <code>{{ data_dir }}</code>. To move them to another desk, or to keep a copy, use a backup file.</p>
+    {% endif %}
+    <div class="kv-grid">
+      <div>
+        <h4>Encrypted backup file</h4>
+        <p class="tos">All keys (API sources, AI providers, access passphrase) in one file, encrypted with a password you choose (AES-256-GCM, scrypt). Without the password the file is useless, and the desk cannot recover it.</p>
+        <label class="field"><span>Backup password (12+ characters)</span><input type="password" id="kv-pass" autocomplete="new-password" minlength="12"></label>
+        <div class="composer-actions">
+          <button class="btn btn-primary" type="button" id="kv-download">Download backup</button>
+          <button class="btn" type="button" id="kv-restore">Restore from file…</button>
+          <input type="file" id="kv-file" accept=".json,application/json" class="sr-only" tabindex="-1" aria-hidden="true">
+        </div>
+        <p id="kv-out" class="tos" role="status" aria-live="polite"></p>
+      </div>
+      <div>
+        <h4>Google Drive or Colab Secrets</h4>
+        <p class="tos">In Colab, run the notebook's <strong>Quick start</strong> cell with <code>USE_DRIVE = True</code>: keys, history and the passphrase then live in your Drive and return after every restart (the first run copies what you have now). Or save each key once in Colab's <strong>Secrets</strong> panel (key icon) under its name below, e.g. <code>VT_API_KEY</code>; Quick start loads them on every run.</p>
+      </div>
+    </div>
+  </section>
   {% set ns = namespace(needs=0) %}
   {% for c in cards %}{% if c.needs_key and not c.key_optional and not c.has_key %}{% set ns.needs = ns.needs + 1 %}{% endif %}{% endfor %}
   <div class="search prov-filter" role="search">
