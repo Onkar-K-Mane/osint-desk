@@ -96,8 +96,8 @@ def create_app() -> FastAPI:
 
     def ctx(request: Request, **extra: Any) -> dict[str, Any]:
         registry = get_registry()
-        keyed = sum(1 for s in registry.sources.values() if s.mode == "api" and s.key_env)
-        have = sum(1 for s in registry.sources.values() if s.mode == "api" and s.key_env and s.key_present())
+        keyed = sum(1 for s in registry.sources.values() if s.mode == "api" and s.key_required())
+        have = sum(1 for s in registry.sources.values() if s.mode == "api" and s.key_required() and s.key_present())
         label = ai_settings()["label"]
         return {
             "request": request,
@@ -171,6 +171,7 @@ def create_app() -> FastAPI:
                     "auto_query": spec.auto_query,
                     "has_key": spec.key_present() if spec.key_env else True,
                     "needs_key": bool(spec.key_env),
+                    "key_optional": spec.key_optional,
                     "key_env": spec.key_env or "",
                     "tos": spec.tos_note,
                     "quota": snap.windows,
@@ -468,6 +469,7 @@ def create_app() -> FastAPI:
                     "types": [t.value for t in spec.types],
                     "has_key": spec.key_present() if spec.key_env else True,
                     "needs_key": bool(spec.key_env),
+                    "key_optional": spec.key_optional,
                     "auto_query": spec.auto_query,
                     "quota": snap.windows,
                     "tos_note": spec.tos_note,

@@ -337,6 +337,96 @@
     style: allowlist
   tos_note: "Known-benign file corpus. A hit is benign; a miss is unknown, not clean."
 
+- id: sans_isc
+  name: SANS ISC (DShield)
+  types: [ip]
+  mode: api
+  auto_query: true
+  tier: reputation
+  limits: { per_minute: 20 }
+  ttl: { default: 6h, not_found: 6h }
+  deeplink:
+    ip: "https://isc.sans.edu/ipinfo/{value}"
+  verdict:
+    style: reputation
+    malicious_at: 100
+    suspicious_at: 1
+  tos_note: "Free, no key. Sensor reports and threat-feed hits; score = max(reports, targets). Non-commercial use."
+
+- id: pulsedive
+  name: Pulsedive
+  types: [ip, domain, url]
+  mode: api
+  key_env: PULSEDIVE_API_KEY
+  key_optional: true
+  auto_query: true
+  tier: reputation
+  limits: { per_minute: 10, per_day: 500 }
+  ttl: { default: 6h, not_found: 6h }
+  deeplink:
+    ip: "https://pulsedive.com/indicator/?ioc={value_urlenc}"
+    domain: "https://pulsedive.com/indicator/?ioc={value_urlenc}"
+    url: "https://pulsedive.com/indicator/?ioc={value_urlenc}"
+  verdict:
+    style: reputation
+    malicious_at: 3
+    suspicious_at: 2
+  tos_note: "Works without a key at a low rate; a free key raises it. Risk none/low/medium/high/critical = 0-4: high = malicious, medium = suspicious."
+
+- id: feodo
+  name: Feodo Tracker
+  types: [ip]
+  mode: api
+  auto_query: true
+  tier: reputation
+  ttl: { default: 1h, not_found: 1h }
+  deeplink:
+    ip: "https://feodotracker.abuse.ch/browse/host/{value}/"
+  verdict:
+    style: reputation
+    malicious_at: 2
+    suspicious_at: 1
+  tos_note: "abuse.ch botnet C2 blocklist, downloaded hourly and checked locally: the IP is never sent. No key. Online C2 = malicious, offline (recently active) = suspicious."
+
+- id: et_compromised
+  name: ET Compromised IPs
+  types: [ip]
+  mode: api
+  auto_query: true
+  tier: reputation
+  ttl: { default: 1h, not_found: 1h }
+  verdict:
+    style: reputation
+    suspicious_at: 1
+  tos_note: "Proofpoint Emerging Threats open list, downloaded hourly and checked locally: the IP is never sent. A hit is suspicious, not malicious."
+
+- id: cins_army
+  name: CINS Army
+  types: [ip]
+  mode: api
+  auto_query: true
+  tier: reputation
+  ttl: { default: 1h, not_found: 1h }
+  deeplink:
+    ip: "https://cinsscore.com/#list"
+  verdict:
+    style: reputation
+    suspicious_at: 1
+  tos_note: "Sentinel IPS bad-guys list, downloaded hourly and checked locally: the IP is never sent. A hit is suspicious, not malicious."
+
+- id: tor_exit
+  name: Tor exit list
+  types: [ip]
+  mode: api
+  auto_query: true
+  tier: facts
+  ttl: { default: 1h, not_found: 1h }
+  deeplink:
+    ip: "https://metrics.torproject.org/rs.html#search/{value}"
+  verdict:
+    style: informational
+  tos_note: "Tor Project bulk exit list, downloaded hourly and checked locally: the IP is never sent. Context only, not a verdict."
+
 - id: popularity
   name: Popularity allowlist
   types: [domain]

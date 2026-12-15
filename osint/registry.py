@@ -33,6 +33,7 @@ class SourceSpec:
     types: set[IndicatorType]
     mode: ProviderMode
     key_env: str | None = None
+    key_optional: bool = False  # works without the key; the key only raises limits
     limits: dict[str, int] = field(default_factory=dict)
     auto_query: bool = True
     reserve_fraction: float = 0.10
@@ -49,6 +50,9 @@ class SourceSpec:
 
     def key_present(self) -> bool:
         return has_key(self.key_env)
+
+    def key_required(self) -> bool:
+        return bool(self.key_env) and not self.key_optional
 
 
 class Registry:
@@ -84,6 +88,7 @@ class Registry:
                 types=types,
                 mode=mode,
                 key_env=item.get("key_env"),
+                key_optional=bool(item.get("key_optional", False)),
                 limits={k: int(v) for k, v in (item.get("limits") or {}).items()},
                 auto_query=bool(item.get("auto_query", True)),
                 reserve_fraction=float(item.get("reserve_fraction", 0.10)),
