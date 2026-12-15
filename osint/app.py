@@ -708,6 +708,46 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": "No such case."}, status_code=404)
         return PlainTextResponse(text, media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f"attachment; filename=osint-case-{case_id}.md"})
 
+    # ---- Exports (osint/exports.py) ----
+
+    def _export(kind: str, ref: Any, fmt: str, tlp: str, verdicts: str, type_: str) -> Response:
+        from osint import exports
+
+        if kind == "case":
+            rows = exports.rows_for_case(int(ref))
+            row = cases_mod.get_case_row(int(ref)) if rows is not None else None
+            title, notes, stem = (row or {}).get("title", ""), (row or {}).get("notes", ""), f"osint-case-{ref}"
+        else:
+            rows = exports.rows_for_batch(str(ref))
+            name_row = get_conn().execute("SELECT name FROM batches WHERE id=?", (str(ref),)).fetchone() if rows is not None else None
+            title, notes, stem = ((name_row["name"] if name_row else "") or "Bulk import"), "", f"osint-bulk-{str(ref)[:8]}"
+        if rows is None:
+            return JSONResponse({"error": f"No such {kind}."}, status_code=404)
+        if fmt in {"jira", "text"}:
+            return PlainTextResponse(exports.ticket(title or "OSINT Desk", rows, flavor=fmt, notes=notes))
+        if fmt == "misp":
+            return Response(
+                exports.misp_json(title or "OSINT Desk export", rows, tlp=tlp),
+                media_type="application/json",
+                headers={"Content-Disposition": f"attachment; filename={stem}-misp.json"},
+            )
+        if fmt == "blocklist":
+            only = type_ if type_ in exports.BLOCK_TYPES else ""
+            text, count = exports.block_list(rows, verdicts=exports.parse_verdicts(verdicts), only_type=only)
+            return PlainTextResponse(
+                text,
+                headers={"Content-Disposition": f"attachment; filename={stem}-blocklist{('-' + only) if only else ''}.txt", "X-Count": str(count)},
+            )
+        return JSONResponse({"error": "format must be jira, text, misp or blocklist"}, status_code=400)
+
+    @app.get("/api/cases/{case_id}/export")
+    async def api_case_export(case_id: int, format: str = "text", tlp: str = "amber", verdicts: str = "escalated", type: str = "") -> Response:
+        return _export("case", case_id, format, tlp, verdicts, type)
+
+    @app.get("/api/batches/{batch_id}/export")
+    async def api_batch_export(batch_id: str, format: str = "text", tlp: str = "amber", verdicts: str = "escalated", type: str = "") -> Response:
+        return _export("batch", batch_id, format, tlp, verdicts, type)
+
     @app.get("/api/graph")
     async def api_graph(type: str = "", value: str = "") -> JSONResponse:
         return JSONResponse(graph_around(type, value))
