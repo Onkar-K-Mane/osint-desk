@@ -173,3 +173,5 @@ body.options { min-height: 100vh; }
 kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.opt-form > input { display: block; width: 100%; box-sizing: border-box; }
+.opt-form > label[for="access-key"] { margin-top: 14px; }
