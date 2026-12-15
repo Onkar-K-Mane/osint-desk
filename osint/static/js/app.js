@@ -1900,6 +1900,63 @@
       });
   }
 
+  function initKeyVault() {
+    const dl = $("#kv-download");
+    if (!dl) return;
+    const out = $("#kv-out");
+    const pass = () => ($("#kv-pass") ? $("#kv-pass").value : "");
+    const say = (msg) => {
+      if (out) out.textContent = msg;
+    };
+    dl.addEventListener("click", async () => {
+      say("Encrypting…");
+      try {
+        const res = await fetch("/api/keys/backup", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+          body: JSON.stringify({ password: pass() }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || res.statusText);
+        }
+        const blob = await res.blob();
+        const name = ((res.headers.get("content-disposition") || "").match(/filename=([^;]+)/) || [])[1] || "osint-desk-keys.json";
+        const a = el("a", { href: URL.createObjectURL(blob), download: name });
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 1000);
+        say("Saved " + (res.headers.get("x-key-count") || "") + " keys to " + name + ". Keep the password: it cannot be recovered.");
+      } catch (err) {
+        say(err.message);
+      }
+    });
+    const file = $("#kv-file");
+    $("#kv-restore") && file && $("#kv-restore").addEventListener("click", () => file.click());
+    file &&
+      file.addEventListener("change", async () => {
+        const f = file.files && file.files[0];
+        file.value = "";
+        if (!f) return;
+        if (!pass()) {
+          say("Type the backup password first, then choose the file.");
+          return;
+        }
+        say("Restoring…");
+        try {
+          const d = await api("/api/keys/restore", { method: "POST", json: { password: pass(), backup: await f.text() } });
+          say("Restored " + d.restored.length + " keys: " + d.restored.join(", ") + ". Reloading…");
+          setTimeout(() => location.reload(), 1200);
+        } catch (err) {
+          say(err.message);
+        }
+      });
+  }
+
   function initMaintain() {
     const out = $("#m-out");
     if (!out) return;
@@ -2030,6 +2087,7 @@
     hydrateTimes();
     $("#bulk-copy") && $("#bulk-copy").addEventListener("click", copyBulk);
     $$(".js-save-key").forEach((b) => b.addEventListener("click", () => saveKey(b.getAttribute("data-id"))));
+    initKeyVault();
     const prefill = new URLSearchParams(location.search).get("prefill");
     if (prefill && $("#ioc")) {
       $("#ioc").value = prefill;

@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import escape
 
-from osint.config import APP_NAME, APP_VERSION, load_secrets, write_secret, has_key, ai_settings, public_ai_settings, save_ai_prefs
+from osint.config import DATA_DIR, APP_NAME, APP_VERSION, load_secrets, write_secret, has_key, ai_settings, public_ai_settings, save_ai_prefs
 from osint.db import (
     lookup_is_over,
     forget_indicator,
@@ -109,6 +109,8 @@ def create_app() -> FastAPI:
             "ai_label": label,
             "rail_collapsed": request.cookies.get("osint_rail") == "collapsed",
             "access_on": access.enabled(),
+            "data_dir": str(DATA_DIR),
+            "data_ephemeral": bool(os.environ.get("COLAB_RELEASE_TAG")) and not str(DATA_DIR).startswith("/content/drive"),
             "exposed": not access.enabled() and not host_is_local(request.headers.get("host", "")),
             **extra,
         }
@@ -807,6 +809,46 @@ def create_app() -> FastAPI:
         write_secret(access.ACCESS_ENV, "")
         response = JSONResponse({"enabled": False})
         response.delete_cookie(access.COOKIE_NAME, path="/")
+        return response
+
+    # ---- Encrypted key backup (osint.keyvault) ----
+
+    @app.post("/api/keys/backup")
+    async def api_keys_backup(request: Request) -> Response:
+        from datetime import datetime, timezone
+
+        from osint import keyvault
+
+        body = await _json_or_form(request)
+        try:
+            blob, names = keyvault.export_backup(str(body.get("password") or ""))
+        except keyvault.VaultError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+        return Response(
+            blob,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": f"attachment; filename=osint-desk-keys-{stamp}.json",
+                "Cache-Control": "no-store",
+                "X-Key-Count": str(len(names)),
+            },
+        )
+
+    @app.post("/api/keys/restore")
+    async def api_keys_restore(request: Request) -> JSONResponse:
+        from osint import keyvault
+
+        body = await _json_or_form(request)
+        backup = str(body.get("backup") or "")
+        before = access.access_key()
+        try:
+            names = keyvault.restore_backup(backup.encode("utf-8"), str(body.get("password") or ""))
+        except keyvault.VaultError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        response = JSONResponse({"restored": names})
+        if access.enabled() and access.access_key() != before:
+            _grant(response, request)  # the backup changed the passphrase: keep this browser in
         return response
 
     @app.get("/healthz")
