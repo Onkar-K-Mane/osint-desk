@@ -76,6 +76,16 @@ every lookup. Load `extension/` unpacked, or download it from the running desk a
 
 API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
 
+### Bulk import
+
+**Bulk import** (`/batch`) takes a CSV, TSV or text file (or pasted text) of up to 500
+indicators. Every cell is scanned, defanged values are accepted, and each indicator is looked
+up like a normal search (cache, quotas and the reserved-IP block all apply), four at a time.
+The table shows, per indicator, which sources said malicious, suspicious, info, no detections
+or failed, by name; it never merges them into one score. Filter by outcome, open any row's full
+lookup, or download a CSV (one row per indicator and source, defanged, safe to open in a
+spreadsheet). **Keyless sources only** saves your API quotas for manual lookups.
+
 ### Keeping keys across restarts
 
 Colab wipes `/content/osint-desk-data` when the runtime restarts. Three ways to enter keys once:
