@@ -112,6 +112,11 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Coverage: `coverage()` in app.js groups the focused lookup's reputation / sandbox results
+  (evidence kind != context) into flagged, no record, known legitimate, errored, no key, not run;
+  sandbox gap for hash / url. `decisionStance` (desk and `extension/lib/ioc.js`) returns
+  "Not enough coverage" when nothing is flagged and fewer than 3 such sources answered.
+  `evidence.kind_for` uses the registry tier (no-key results carry no tier).
 - Evidence weight: `osint/evidence.py` (kind from `sources.yaml` `evidence:` or tier; recency from
   last_seen or dated facts; strength in source units with a `weak` flag); added to every result
   as `evidence` via `ProviderResult.to_public_dict`. New dated facts: VirusTotal Last analysis,
