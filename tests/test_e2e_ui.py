@@ -260,10 +260,9 @@ def test_triage_keys_mark_chips_and_advance(page, server):
     page.locator("h1, body").first.click(position={"x": 2, "y": 2})
     page.keyboard.press("e")
     page.locator(".chip-verdict").nth(0).wait_for()
-    assert page.inner_text(".ioc-chip.on .v") == "10[.]9[.]0[.]2"  # moved to the next undecided IOC
+    page.wait_for_selector(".ioc-chip.on:has-text('10[.]9[.]0[.]2')")  # moved to the next undecided IOC
     page.keyboard.press("f")
-    page.locator(".chip-verdict").nth(1).wait_for()
-    page.keyboard.press("b")
+    page.keyboard.press("b")  # pressed at once: queued, never dropped
     page.locator(".chip-verdict").nth(2).wait_for()
     marks = page.locator(".chip-verdict").all_inner_texts()
     assert marks == ["✓ Escalated", "✓ False positive", "✓ Benign"]
@@ -282,11 +281,14 @@ def test_bulk_table_keys_and_bulk_verdict(page, server):
     page.locator("h1").click()
     page.keyboard.press("j")
     page.keyboard.press("e")
-    page.locator(".call-escalated").nth(0).wait_for()
+    page.keyboard.press("m")  # pressed at once: lands on the next row, not the same one
+    page.locator(".call-monitoring").nth(0).wait_for()
+    assert page.locator(".call-escalated").count() == 1
+    page.keyboard.press("k")
     page.keyboard.press("x")
     page.keyboard.press("j")
     page.keyboard.press("x")
     assert page.inner_text("#bt-count") == "2 selected"
     page.select_option("#bt-verdict", "benign")
-    page.locator(".call-benign").nth(1).wait_for()
+    page.locator(".call-benign").nth(1).wait_for()  # rows 2 and 3 re-marked benign
     assert page.errors == []

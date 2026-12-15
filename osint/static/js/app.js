@@ -644,6 +644,41 @@
     }
   }
 
+  // Domain registration and certificate history age, each attributed to its source.
+  function daysSince(dateText) {
+    const t = Date.parse(String(dateText || "").slice(0, 10) + "T00:00:00Z");
+    return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
+  }
+  function ageWords(d) {
+    if (d === null) return "";
+    if (d < 1) return "today";
+    if (d < 60) return d + " day" + (d === 1 ? "" : "s") + " ago";
+    if (d < 730) return Math.floor(d / 30) + " months ago";
+    return Math.floor(d / 365) + " years ago";
+  }
+  function ageHint(date) {
+    const d = daysSince(date);
+    const warn = d !== null && d < 30;
+    return el("span", { class: "age-hint" + (warn ? " warn" : ""), title: "Domain registration date from RDAP" }, (warn ? "⚠ newly registered " : "registered ") + ageWords(d) + " · RDAP");
+  }
+  function ageSignals(results) {
+    const out = [];
+    const fact = (r, label) => ((r && r.facts) || []).find((f) => String(f.label) === label);
+    const rd = (results || []).find((r) => r.provider === "rdap" && fact(r, "Domain age"));
+    const reg = rd && fact(rd, "Registered");
+    if (reg) {
+      const d = daysSince(reg.value);
+      out.push({ days: d, warn: d !== null && d < 30, young: d !== null && d < 180, text: (d !== null && d < 30 ? "Newly registered: " : "Domain registered ") + ageWords(d) + " (" + reg.value + ")", src: rd.provider_name || "RDAP" });
+    }
+    const ct = (results || []).find((r) => r.provider === "crtsh" && fact(r, "First certificate"));
+    const first = ct && fact(ct, "First certificate");
+    if (first) {
+      const d = daysSince(first.value);
+      out.push({ days: d, warn: d !== null && d < 30, young: false, text: "First certificate " + ageWords(d) + " (" + first.value + ")", src: ct.provider_name || "crt.sh" });
+    }
+    return out;
+  }
+
   function renderSummaryPanel(results) {
     const host = $("#summary-panel");
     if (!host) return;
@@ -674,6 +709,16 @@
     front.appendChild(head);
     front.appendChild(el("h2", { text: stance.title }));
     front.appendChild(el("p", { class: "sum-why", text: stance.why }));
+    const ages = ageSignals(vis);
+    if (ages.length) {
+      const box = el("div", { class: "sum-age" });
+      ages.forEach((g) =>
+        box.appendChild(
+          el("p", { class: "sum-age-row" + (g.warn ? " warn" : g.young ? " young" : "") }, g.warn ? el("span", { "aria-hidden": "true", text: "⚠ " }) : null, el("strong", { text: g.text }), el("span", { class: "sum-src", text: " — " + g.src }))
+        )
+      );
+      front.appendChild(box);
+    }
     const hits = vis.filter((r) => badgeKind(r) === "malicious" || badgeKind(r) === "suspicious");
     const deduped = dedupeHits(hits);
     if (deduped.length) {
@@ -1096,6 +1141,8 @@
     renderLinks(state.results[lu.lookup_id] || []);
     state.indicatorId = null;
     renderSeen(null);
+    let ready;
+    state.focusReady = new Promise((res) => (ready = res));
     const load = (tries) =>
       fetch("/api/lookups/" + lu.lookup_id, { credentials: "same-origin" })
         .then((r) => r.json())
@@ -1106,6 +1153,7 @@
             return;
           }
           state.indicatorId = b.indicator.id;
+          ready();
           renderAnalyst(b.analyst, b.analyst_history);
           renderOrg(b.tags, b.cases);
           renderSeen(b.seen);
@@ -1223,7 +1271,16 @@
     }
   }
 
+  // Keys pressed in quick succession are queued, and each waits for the focused IOC to load,
+  // so a fast analyst never loses a keypress.
+  function queueTriage(verdict) {
+    state.triageChain = (state.triageChain || Promise.resolve()).then(() => triageKey(verdict)).catch((e) => toast(e.message));
+  }
+
   async function triageKey(verdict) {
+    if (!state.indicatorId && state.focusReady) {
+      await Promise.race([state.focusReady, new Promise((res) => setTimeout(res, 8000))]);
+    }
     if (!state.indicatorId) {
       toast("Wait for the lookup to start");
       return;
@@ -2421,7 +2478,7 @@
         const k = e.key.toLowerCase();
         if (VERDICT_KEYS[k]) {
           e.preventDefault();
-          triageKey(VERDICT_KEYS[k]);
+          queueTriage(VERDICT_KEYS[k]);
           return;
         }
         if (k === "j" || k === "k") {
@@ -2581,6 +2638,10 @@
       const items = view.items.filter(matches);
       if (sort === "malicious") items.sort((a, b) => b.malicious_count - a.malicious_count || b.outcomes.suspicious.length - a.outcomes.suspicious.length);
       if (sort === "undecided") items.sort((a, b) => decided(a) - decided(b));
+      if (sort === "youngest") {
+        const age = (it) => (it.registered ? daysSince(it.registered) : Infinity);
+        items.sort((a, b) => age(a) - age(b));
+      }
       return items;
     }
     function cell(kind, names) {
@@ -2617,7 +2678,13 @@
           "tr",
           { class: (it.state === "running" ? "running" : "") + (cursor === it.lookup_id ? " is-cursor" : ""), "data-lookup": it.lookup_id },
           el("td", {}, box),
-          el("td", { class: "bv" }, el("a", { href: "/lookup/" + it.lookup_id, text: it.value }), it.state === "running" ? el("span", { class: "hint", text: " running…" }) : null),
+          el(
+            "td",
+            { class: "bv" },
+            el("a", { href: "/lookup/" + it.lookup_id, text: it.value }),
+            it.state === "running" ? el("span", { class: "hint", text: " running…" }) : null,
+            it.registered ? ageHint(it.registered) : null
+          ),
           el("td", {}, el("span", { class: "type-label t-" + it.type, "data-type": it.type, text: it.type })),
           callCell(it)
         );
@@ -2743,6 +2810,16 @@
         location.href = "/lookup/" + cursor;
       } else if (VERDICT_KEYS[k] && i >= 0) {
         e.preventDefault();
+        chain = chain.then(() => bulkKey(k));
+      }
+    });
+    let chain = Promise.resolve();
+    async function bulkKey(k) {
+      // queued: each key acts on the row the previous one moved to
+      const items = shown();
+      const i = items.findIndex((it) => it.lookup_id === cursor);
+      if (i < 0) return;
+      {
         const it = items[i];
         if (!it.indicator_id) return toast("Still looking this one up");
         try {
@@ -2759,7 +2836,7 @@
           toast(err.message);
         }
       }
-    });
+    }
     render();
     const poll = async () => {
       if (view.done >= view.total) return;
