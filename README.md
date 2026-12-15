@@ -121,6 +121,17 @@ line in the seen-before banner, and a lightweight lookup that skips keyed and qu
 you run a full lookup. Reserved addresses are still blocked first; public suffixes such as
 `co.uk` are refused.
 
+### AI triage suggestion (opt-in)
+
+Off by default. Switch it on under **AI → Triage suggestion**, or press **Suggest a call (AI)**
+under *Your call* for a single lookup. The AI gets each source's outcome, summary and a few facts
+(no raw bodies) and replies with a call, a confidence and reasons. The desk keeps a reason only if it
+names a source from this lookup, and shows a call only if at least one reason survives; otherwise
+it shows "No suggestion". If the AI leans benign or false positive while a source flagged the
+indicator, that source is shown as **⚠ Conflicts with**. The suggestion is labelled with the AI
+provider's name and is **never applied**: you still press E/F/B/M. One request per lookup, cached
+per lookup and provider; **Ask again** forces a new one.
+
 ### Exports
 
 Every case and every bulk import has an **Export** menu:
