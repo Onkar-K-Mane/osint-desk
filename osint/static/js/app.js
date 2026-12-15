@@ -723,6 +723,66 @@
     if (vouch.length) parts.push("known legitimate per " + vouch.map(name).join(", "));
     return { text: parts.join("; ") + ".", allWeak: flagged.every(isWeakOrOld) };
   }
+  // ---- Insight: VirusTotal Code Insight (attributed) and an AI insight (opt-in, untrusted) ----
+  function paintInsight() {
+    const slot = $("#sum-ai-insight");
+    if (!slot) return;
+    const id = state.focusLookup || state.current;
+    const got = (state.aiInsight || {})[id];
+    slot.textContent = "";
+    if (!got) {
+      const b = el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "✦ Generate insight (" + aiLabel() + ")" });
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        loadSuggestion(id, false);
+      });
+      slot.appendChild(b);
+      return;
+    }
+    if (got.pending) return slot.appendChild(el("p", { class: "hint", text: "Asking " + aiLabel() + "…" }));
+    if (got.error) return slot.appendChild(el("p", { class: "hint", text: got.error }));
+    slot.appendChild(el("p", { class: "insight-head" }, el("span", { class: "insight-by", text: "✦ " + got.label + " insight" }), el("span", { class: "hint", text: " · AI, untrusted" })));
+    slot.appendChild(el("p", { class: "insight-text", text: got.text || "No insight returned." }));
+  }
+  function codeInsight(results) {
+    for (const r of results) {
+      const f = (r.facts || []).find((x) => x.label === "Code Insight");
+      if (f && f.value) {
+        const src = ((r.facts || []).find((x) => x.label === "Code Insight source") || {}).value;
+        return { text: f.value, by: (r.provider_name || r.provider) + " Code Insight" + (src ? " (" + src + ")" : "") };
+      }
+    }
+    return null;
+  }
+  function insightSection(front, results) {
+    front.appendChild(el("div", { class: "section-label", text: "Insight" + multiFocusLabel() }));
+    const ci = codeInsight(results);
+    if (ci) {
+      const box = el("div", { class: "insight vt" });
+      box.appendChild(el("p", { class: "insight-head" }, el("span", { class: "insight-by", text: ci.by }), el("span", { class: "hint", text: " · third-party AI, untrusted" })));
+      const txt = el("p", { class: "insight-text clamp", text: defangText(ci.text) });
+      box.appendChild(txt);
+      if (ci.text.length > 320) {
+        const more = el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Show more" });
+        more.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const open = txt.classList.toggle("clamp");
+          more.textContent = open ? "Show more" : "Show less";
+        });
+        box.appendChild(more);
+      }
+      front.appendChild(box);
+    }
+    front.appendChild(el("div", { class: "insight ai", id: "sum-ai-insight" }));
+    paintInsight();
+  }
+  // Same rule as the server's _defang_prose: hosts, IPs, URLs and emails inside prose.
+  function defangText(t) {
+    return String(t || "")
+      .replace(/\bhttp(s?):\/\//gi, "hxxp$1://")
+      .replace(/(\w)([.@])(?=\w)/g, "$1[$2]");
+  }
+
   // "Is it ours?": the analyst's own lists (known_good card), then popularity as context.
   function isItOurs(results) {
     const kg = results.find((r) => r.provider === "known_good");
@@ -866,6 +926,7 @@
     front.appendChild(head);
     front.appendChild(el("h2", { text: stance.title }));
     front.appendChild(el("p", { class: "sum-why", text: stance.why }));
+    insightSection(front, focusResults());
     const ours = isItOurs(focusResults());
     if (ours) {
       const line = el("p", { class: "sum-ours ours-" + ours.cls }, el("span", { class: "k", text: "Is it ours" + multiFocusLabel() + "? " }), el("strong", { text: ours.answer }));
@@ -2173,11 +2234,20 @@
   async function loadSuggestion(lookupId, force) {
     if (!lookupId) return;
     state.suggestFor = lookupId;
+    state.aiInsight = state.aiInsight || {};
+    state.aiInsight[lookupId] = { pending: true };
+    paintInsight();
     renderSuggestion(null);
     try {
       const d = await api("/api/ai/suggest", { method: "POST", json: { lookup_id: lookupId, force: !!force } });
+      state.aiInsight = state.aiInsight || {};
+      state.aiInsight[lookupId] = { text: d.suggestion.insight || "", label: (d.ai && d.ai.label) || aiLabel() };
+      paintInsight();
       if (state.suggestFor === lookupId) renderSuggestion(d.suggestion);
     } catch (e) {
+      state.aiInsight = state.aiInsight || {};
+      state.aiInsight[lookupId] = { error: e.message };
+      paintInsight();
       if (state.suggestFor === lookupId) renderSuggestion(null, e.message);
     }
   }

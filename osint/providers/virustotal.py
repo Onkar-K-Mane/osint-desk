@@ -63,6 +63,18 @@ class VirusTotal(Provider):
             related.append(Related(IndicatorType.DOMAIN, str(name).lower(), "shares_cert"))
         for d in (attrs.get("contacted_domains") or [])[:5]:
             related.append(Related(IndicatorType.DOMAIN, str(d).lower(), "contacted"))
+        # VirusTotal Code Insight (crowdsourced AI): a plain-language summary of what the code does.
+        # Documented as a dict, served as a list of {analysis, source, id}: accept both.
+        ai_results = attrs.get("crowdsourced_ai_results") or []
+        if isinstance(ai_results, dict):
+            ai_results = [ai_results]
+        for item in ai_results if isinstance(ai_results, list) else []:
+            if isinstance(item, dict) and str(item.get("analysis") or "").strip():
+                src = str(item.get("source") or "").strip()
+                facts.append(Fact("Code Insight", " ".join(str(item["analysis"]).split())[:1500]))
+                if src:
+                    facts.append(Fact("Code Insight source", src[:60]))
+                break
         popular = attrs.get("popular_threat_classification") or {}
         family = None
         if isinstance(popular, dict):

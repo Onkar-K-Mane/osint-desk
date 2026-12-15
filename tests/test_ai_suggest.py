@@ -105,3 +105,28 @@ def test_toggle_saves_and_survives_other_saves():
         assert client.post("/api/ai/settings", json={"provider": "local", "triage_suggest": False}, headers=h).json()["triage_suggest"] is False
     finally:
         save_ai_prefs(before)
+
+
+def test_virustotal_code_insight_is_kept_as_a_fact():
+    from osint.models import RawResponse
+    from osint.providers.base import get_provider
+
+    p = get_provider("virustotal")
+    for shape in ([{"analysis": "The script downloads a payload\n from a remote host.", "source": "palm", "id": "x"}], {"analysis": "Dict shape.", "source": "gemini"}):
+        body = json.dumps({"data": {"attributes": {"last_analysis_stats": {"malicious": 3}, "crowdsourced_ai_results": shape}}}).encode()
+        parsed = p.parse(RawResponse(status_code=200, url="x", body=body), classify_one("44d88612fea8a8f36de82e1278abb02f"))
+        facts = {f.label: f.value for f in parsed.facts}
+        assert facts["Code Insight"] in ("The script downloads a payload from a remote host.", "Dict shape.")
+        assert facts["Code Insight source"] in ("palm", "gemini")
+    body = json.dumps({"data": {"attributes": {"last_analysis_stats": {}, "crowdsourced_ai_results": "junk"}}}).encode()
+    assert "Code Insight" not in {f.label for f in p.parse(RawResponse(status_code=200, url="x", body=body), classify_one("44d88612fea8a8f36de82e1278abb02f")).facts}
+
+
+def test_insight_is_cleaned_and_code_insight_reaches_the_digest(lookup):
+    lid, iid = lookup
+    persist_result(iid, lid, ProviderResult(provider="virustotal", provider_name="VirusTotal", status=ResultStatus.OK, verdict=Verdict.MALICIOUS, summary="7/90", facts=[Fact("Code Insight", "Drops a loader."), Fact("Code Insight source", "palm")]))
+    digest, *_ = ai._suggest_digest(lid)
+    assert "VirusTotal Code Insight (third-party AI summary of the code): Drops a loader." in digest
+    out = ai._parse_suggestion('{"call": "escalated", "reasons": [{"source": "VirusTotal", "says": "7/90"}], "insight": "It talks to  http://evil.com\\n and 1.2.3.4."}', {"virustotal": "VirusTotal"})
+    assert out["insight"] == "It talks to hxxp://evil[.]com and 1[.]2[.]3[.]4."
+    assert ai._parse_suggestion("{}", {})["insight"] == ""

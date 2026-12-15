@@ -154,6 +154,19 @@ line in the seen-before banner, and a lightweight lookup that skips keyed and qu
 you run a full lookup. Reserved addresses are still blocked first; public suffixes such as
 `co.uk` are refused.
 
+### Insight on the decision card
+
+The **Insight** section at the top of the decision card holds up to two short explanations, each
+labelled with who wrote it:
+- **VirusTotal Code Insight**: VirusTotal's own AI summary of what a file's code does
+  (`crowdsourced_ai_results`), when VirusTotal has one for a hash. It is shown as third-party AI,
+  clamped to four lines with **Show more**, and defanged.
+- **✦ <your AI> insight**: two or three plain sentences on what the indicator is and what the
+  named sources show. It comes from the same single request as the triage suggestion below
+  (VirusTotal's Code Insight is part of what the AI reads). It runs automatically when
+  *AI → Insight and triage suggestion* is on; otherwise press **✦ Generate insight**. The text is
+  untrusted AI output, defanged, and never changes a verdict.
+
 ### AI triage suggestion (opt-in)
 
 Off by default. Switch it on under **AI → Triage suggestion**, or press **Suggest a call (AI)**

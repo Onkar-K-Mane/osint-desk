@@ -112,6 +112,11 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Insight: VirusTotal parser keeps `crowdsourced_ai_results[].analysis` as fact "Code Insight"
+  (+ "Code Insight source"); dict or list accepted. `suggest_triage` JSON gains `insight`
+  (cleaned by `_clean_insight`: one paragraph, 700 chars, defanged); the digest includes Code
+  Insight text. Card: `insightSection()` (VT Code Insight block + `#sum-ai-insight`, filled from
+  `state.aiInsight[lookup]` or a Generate button that calls the suggestion endpoint).
 - Is it ours?: `known_good.category` (ours | approved | trusted; column added by ensure_schema,
   re-add keeps it unless given), POST /api/known-good takes `category`; provider adds a "List"
   fact and summary lead. Card line `isItOurs()` from the focused lookup's known_good result
