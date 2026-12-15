@@ -90,6 +90,16 @@ export function decisionStance(results) {
     return { cls: "suspicious", title: "Investigate", why: "Suspicious hits only — not enough to block alone. Correlate with process, user, or mail telemetry." };
   }
   const answered = vis.filter((r) => r.skip_reason !== "link_only" && badgeKind(r) !== "link");
+  // Same rule as the desk: no hits from fewer than 3 reputation/sandbox sources is not "benign".
+  const judged = vis.filter((r) => r.evidence && r.evidence.kind !== "context" && ["clean", "notfound", "benign"].includes(badgeKind(r)));
+  const stillRunning = (results || []).some((r) => r.status === "queued");
+  if (answered.length && judged.length < 3 && !stillRunning) {
+    return {
+      cls: "info",
+      title: "Not enough coverage",
+      why: "No hits, but only " + judged.length + " reputation or sandbox source" + (judged.length === 1 ? "" : "s") + " answered. Silence here is not evidence of clean.",
+    };
+  }
   if (answered.length) {
     return { cls: "benign", title: "Likely benign", why: "No malicious or suspicious reputation hits. Confirm it is not dual-use (DNS, CDN, mail) before closing." };
   }

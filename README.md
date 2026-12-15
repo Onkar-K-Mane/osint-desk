@@ -103,6 +103,15 @@ VirusTotal (malicious, 2/90 engines, weak or old); no record in URLhaus, ThreatF
 Azure, other CDNs and hosters, or an AbuseIPDB usage type), where a hit on the IP may concern
 another site. Every line names its source; nothing is merged into a score.
 
+### Coverage on the decision card
+
+**Coverage** says who actually answered for the focused indicator: "1 of 4 reputation and sandbox
+sources answered: 1 no record", then which errored, which didn't run for lack of an API key (with
+a link to Providers) and which a quick lookup skipped. With no hits from fewer than 3 answering
+reputation or sandbox sources, the card says **Not enough coverage** instead of "Likely benign",
+and so does the extension. For a file or URL that no sandbox or scan has seen, it says so and
+links to the sandboxes in *Query in source* (ANY.RUN).
+
 ### Domain and certificate age
 
 The decision card shows how old the domain registration is (RDAP) and when its first

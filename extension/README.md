@@ -31,7 +31,7 @@ and the "AI extract" default.
 What the popup shows (the same rules as the desk):
 
 - **Extracted** tray only when the text held more than one indicator; click a chip to switch.
-- A short **Decision** card (Escalate / Investigate / Likely benign / Local only / Context only).
+- A short **Decision** card (Escalate / Investigate / Likely benign / Not enough coverage / Local only / Context only).
   Every reason names the source that said it. There is no blended score.
 - Outcome filters: Malicious, Suspicious, Info, **No detections** (its own filter), Error.
 - One row per source. Click a row for its facts, tags, **✦ Explain** (asks your desk's
