@@ -145,6 +145,33 @@ CREATE TABLE IF NOT EXISTS analyst_verdicts (
 );
 CREATE INDEX IF NOT EXISTS idx_av_ind ON analyst_verdicts(indicator_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS cases (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS case_indicators (
+    case_id INTEGER NOT NULL,
+    indicator_id INTEGER NOT NULL,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, indicator_id),
+    FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
+    FOREIGN KEY (indicator_id) REFERENCES indicators(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_ci_ind ON case_indicators(indicator_id);
+
+CREATE TABLE IF NOT EXISTS tags (
+    kind TEXT NOT NULL CHECK (kind IN ('indicator', 'case')),
+    ref INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (kind, ref, tag)
+);
+CREATE INDEX IF NOT EXISTS idx_tags_tag ON tags(tag, kind);
+
 CREATE TABLE IF NOT EXISTS db_meta (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -497,6 +524,9 @@ def forget_indicator(indicator_id: int) -> None:
     c.execute("DELETE FROM edges WHERE from_indicator_id=?", (indicator_id,))
     c.execute("DELETE FROM provider_results WHERE indicator_id=?", (indicator_id,))
     c.execute("DELETE FROM lookups WHERE indicator_id=?", (indicator_id,))
+    c.execute("DELETE FROM case_indicators WHERE indicator_id=?", (indicator_id,))
+    c.execute("DELETE FROM tags WHERE kind='indicator' AND ref=?", (indicator_id,))
+    c.execute("DELETE FROM analyst_verdicts WHERE indicator_id=?", (indicator_id,))
     c.execute("DELETE FROM indicators WHERE id=?", (indicator_id,))
     try:
         c.execute("DELETE FROM fts_history WHERE indicator_id=?", (indicator_id,))

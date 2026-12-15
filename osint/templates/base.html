@@ -8,7 +8,7 @@
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/static/js/boot.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=15">
+  <link rel="stylesheet" href="/static/css/app.css?v=16">
 </head>
 <body {% block bodyattr %}{% endblock %} class="{{ 'rail-collapsed' if rail_collapsed else '' }}">
   <a class="skip" href="#main">Skip to content</a>
@@ -32,6 +32,10 @@
         <a href="/history" class="{{ 'active' if nav == 'history' else '' }}" aria-label="History"{% if nav == 'history' %} aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>
           <span>History</span>
+        </a>
+        <a href="/cases" class="{{ 'active' if nav == 'cases' else '' }}" aria-label="Cases"{% if nav == 'cases' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM9 7V5h6v2M4 12h16"/></svg>
+          <span>Cases</span>
         </a>
         <a href="/batch" class="{{ 'active' if nav == 'batch' else '' }}" aria-label="Bulk import"{% if nav == 'batch' %} aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h8M17 14v6M14 17l3 3 3-3"/></svg>
@@ -108,7 +112,7 @@
       {% block content %}{% endblock %}
     </main>
   </div>
-  <script src="/static/js/app.js?v=16"></script>
+  <script src="/static/js/app.js?v=17"></script>
   <script src="/static/js/ux.js?v=12" defer></script>
   {% block scripts %}{% endblock %}
 </body>

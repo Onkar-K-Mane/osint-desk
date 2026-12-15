@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import escape
 
+from osint import cases as cases_mod
 from osint.config import DATA_DIR, APP_NAME, APP_VERSION, load_secrets, write_secret, has_key, ai_settings, public_ai_settings, save_ai_prefs
 from osint.db import (
     lookup_is_over,
@@ -147,16 +148,46 @@ def create_app() -> FastAPI:
         info = integrity_check()
         return page(request, "maintain.html", nav="maintain", info=info)
 
-    @app.get("/history", response_class=HTMLResponse)
-    async def history_page(request: Request, q: str = "", type: str = "") -> HTMLResponse:
-        rows = search_history(q, limit=80)
-        items = [dict(r) for r in rows]
+    def history_items(q: str, type: str, tag: str) -> tuple[list[dict[str, Any]], str, str]:
+        """History rows; a '#tag' word in the search box filters by tag like the tag picker."""
+        words = q.split()
+        tag_words = [w for w in words if w.startswith("#") and len(w) > 1]
+        if tag_words and not tag:
+            tag = tag_words[0]
+        q = " ".join(w for w in words if w not in tag_words)
+        tag = cases_mod.normalize_tag(tag) if tag else ""
+        if tag:
+            wanted = cases_mod.indicator_ids_with_tag(tag)
+            items = [dict(r) for r in search_history(q, limit=2000) if int(r["id"]) in wanted][:80]
+        else:
+            items = [dict(r) for r in search_history(q, limit=80)]
         if type:
             items = [it for it in items if it.get("type") == type]
+        tagmap = cases_mod.tags_for_indicators([int(it["id"]) for it in items])
         for it in items:
-            av = active_analyst_verdict(int(it["id"]))
-            it["analyst"] = av
-        return page(request, "history.html", nav="history", items=items, q=q, ftype=type)
+            it["analyst"] = active_analyst_verdict(int(it["id"]))
+            it["tags"] = tagmap[int(it["id"])]
+        return items, q, tag
+
+    @app.get("/history", response_class=HTMLResponse)
+    async def history_page(request: Request, q: str = "", type: str = "", tag: str = "") -> HTMLResponse:
+        items, q_clean, tag = history_items(q, type, tag)
+        return page(request, "history.html", nav="history", items=items, q=q, ftype=type, ftag=tag, all_tags=cases_mod.all_tags())
+
+    @app.get("/cases", response_class=HTMLResponse)
+    async def cases_page(request: Request, status: str = "", tag: str = "", q: str = "") -> HTMLResponse:
+        return page(
+            request, "cases.html", nav="cases", case=None,
+            cases=cases_mod.list_cases(status=status, tag=tag, q=q), fstatus=status, ftag=cases_mod.normalize_tag(tag) if tag else "", q=q,
+            all_tags=cases_mod.all_tags(),
+        )
+
+    @app.get("/cases/{case_id}", response_class=HTMLResponse)
+    async def case_page(request: Request, case_id: int) -> Response:
+        case = cases_mod.get_case(case_id)
+        if case is None:
+            return RedirectResponse(url="/cases", status_code=303)
+        return page(request, "cases.html", nav="cases", case=case, cases=[], all_tags=cases_mod.all_tags())
 
     @app.get("/graph", response_class=HTMLResponse)
     async def graph_page(request: Request, type: str = "", value: str = "") -> HTMLResponse:
@@ -340,6 +371,8 @@ def create_app() -> FastAPI:
                 "children": [dict(c) for c in bundle["children"]],
                 "analyst": active_analyst_verdict(int(bundle["indicator"]["id"])),
                 "analyst_history": analyst_history(int(bundle["indicator"]["id"])),
+                "tags": cases_mod.get_tags("indicator", int(bundle["indicator"]["id"])),
+                "cases": cases_mod.cases_for_indicator(int(bundle["indicator"]["id"])),
             }
         )
 
@@ -442,16 +475,99 @@ def create_app() -> FastAPI:
         return JSONResponse({"lookups": created})
 
     @app.get("/api/search")
-    async def api_search(q: str = "", type: str = "") -> JSONResponse:
-        rows = search_history(q, limit=80)
-        items = [dict(r) for r in rows]
-        if type:
-            items = [it for it in items if it.get("type") == type]
+    async def api_search(q: str = "", type: str = "", tag: str = "") -> JSONResponse:
+        items, _, tag = history_items(q, type, tag)
         for it in items:
-            av = active_analyst_verdict(int(it["id"]))
-            if av:
-                it["analyst"] = av
-        return JSONResponse({"items": items})
+            if not it["analyst"]:
+                it.pop("analyst")
+        return JSONResponse({"items": items, "tag": tag})
+
+    # ---- Cases, tags and notes (osint.cases) ----
+
+    def case_error(exc: Exception) -> JSONResponse:
+        status = 404 if str(exc).startswith("No such") else 400
+        return JSONResponse({"error": str(exc)}, status_code=status)
+
+    @app.get("/api/tags")
+    async def api_tags() -> JSONResponse:
+        return JSONResponse({"tags": cases_mod.all_tags()})
+
+    @app.get("/api/indicators/{indicator_id}/tags")
+    async def api_indicator_tags(indicator_id: int) -> JSONResponse:
+        return JSONResponse({"tags": cases_mod.get_tags("indicator", indicator_id), "cases": cases_mod.cases_for_indicator(indicator_id)})
+
+    @app.put("/api/indicators/{indicator_id}/tags")
+    async def api_set_indicator_tags(indicator_id: int, request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        if not cases_mod.indicator_exists(indicator_id):
+            return JSONResponse({"error": "No such indicator."}, status_code=404)
+        try:
+            tags = cases_mod.set_tags("indicator", indicator_id, body.get("tags") or [])
+        except cases_mod.CaseError as exc:
+            return case_error(exc)
+        return JSONResponse({"tags": tags})
+
+    @app.get("/api/cases")
+    async def api_cases(status: str = "", tag: str = "", q: str = "") -> JSONResponse:
+        return JSONResponse({"cases": cases_mod.list_cases(status=status, tag=tag, q=q)})
+
+    @app.post("/api/cases")
+    async def api_case_create(request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        try:
+            case = cases_mod.create_case(body.get("title"), body.get("notes") or "", body.get("tags") or [])
+            ind_id = body.get("indicator_id")
+            if ind_id is not None:
+                case = cases_mod.add_indicator(case["id"], indicator_id=int(ind_id))
+        except (cases_mod.CaseError, ValueError) as exc:
+            return case_error(exc)
+        return JSONResponse(case | {"url": f"/cases/{case['id']}"})
+
+    @app.get("/api/cases/{case_id}")
+    async def api_case(case_id: int) -> JSONResponse:
+        case = cases_mod.get_case(case_id)
+        if case is None:
+            return JSONResponse({"error": "No such case."}, status_code=404)
+        return JSONResponse(case)
+
+    @app.put("/api/cases/{case_id}")
+    async def api_case_update(case_id: int, request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        try:
+            return JSONResponse(cases_mod.update_case(case_id, dict(body)))
+        except cases_mod.CaseError as exc:
+            return case_error(exc)
+
+    @app.delete("/api/cases/{case_id}")
+    async def api_case_delete(case_id: int) -> JSONResponse:
+        if cases_mod.get_case_row(case_id) is None:
+            return JSONResponse({"error": "No such case."}, status_code=404)
+        cases_mod.delete_case(case_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/api/cases/{case_id}/indicators")
+    async def api_case_add(case_id: int, request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        try:
+            ind_id = body.get("indicator_id")
+            case = cases_mod.add_indicator(case_id, indicator_id=int(ind_id) if ind_id is not None else None, value=str(body.get("value") or ""))
+        except (cases_mod.CaseError, ValueError) as exc:
+            return case_error(exc)
+        return JSONResponse(case)
+
+    @app.delete("/api/cases/{case_id}/indicators/{indicator_id}")
+    async def api_case_remove(case_id: int, indicator_id: int) -> JSONResponse:
+        case = cases_mod.remove_indicator(case_id, indicator_id)
+        if case is None:
+            return JSONResponse({"error": "No such case."}, status_code=404)
+        return JSONResponse(case)
+
+    @app.get("/api/cases/{case_id}/report.md")
+    async def api_case_report(case_id: int) -> Response:
+        text = cases_mod.case_markdown(case_id)
+        if text is None:
+            return JSONResponse({"error": "No such case."}, status_code=404)
+        return PlainTextResponse(text, media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f"attachment; filename=osint-case-{case_id}.md"})
 
     @app.get("/api/graph")
     async def api_graph(type: str = "", value: str = "") -> JSONResponse:
