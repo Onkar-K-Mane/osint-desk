@@ -129,8 +129,10 @@ def load_colab_secrets(names: list[str]) -> list[str]:
 def api_key_names() -> list[str]:
     from osint.registry import get_registry
 
+    from osint.ai_providers import KEY_ENVS
+
     names = {s.key_env for s in get_registry().sources.values() if s.key_env}
-    return sorted(names | {"AI_API_KEY"})
+    return sorted(names | set(KEY_ENVS))
 
 
 def ensure_passphrase(prompt: Callable[[str], str] = getpass) -> str:

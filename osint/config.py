@@ -184,25 +184,42 @@ def save_ai_prefs(prefs: dict) -> None:
 
 
 def ai_settings() -> dict[str, str | None]:
-    """OpenAI-compatible backend. Prefs file overrides env. No silent fallback between backends."""
+    """The one configured AI provider. Prefs file overrides env. No silent fallback between
+    providers (hard rule 4): only this provider, with its own key, is ever called."""
+    from osint.ai_providers import infer_provider, preset_for
+
     prefs = load_ai_prefs()
-    base = str(prefs.get("base_url") or os.environ.get("AI_BASE_URL") or "http://127.0.0.1:11434/v1").rstrip("/")
+    stored_base = str(prefs.get("base_url") or os.environ.get("AI_BASE_URL") or "").rstrip("/")
+    provider = str(prefs.get("provider") or os.environ.get("AI_PROVIDER") or "").strip().lower()
+    if not provider:
+        provider = infer_provider(stored_base) if stored_base else "local"
+    preset = preset_for(provider)
+    provider = preset.id
+    base = (stored_base or preset.base_url) if preset.base_editable else preset.base_url
     model = (
         str(prefs.get("model") or "").strip()
         or os.environ.get("AI_MODEL", "").strip()
-        or os.environ.get("OLLAMA_MODEL", "").strip()
-        or "llama3.1"
+        or (os.environ.get("OLLAMA_MODEL", "").strip() if provider == "local" else "")
+        or preset.default_model
     )
-    key = os.environ.get("AI_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("XAI_API_KEY") or ""
+    key = os.environ.get(preset.key_env, "").strip()
     prompt = str(prefs.get("system_prompt") or os.environ.get("AI_SYSTEM_PROMPT") or "").strip() or DEFAULT_EXPLAIN_PROMPT
     temperature = str(prefs.get("temperature") if prefs.get("temperature") not in (None, "") else os.environ.get("AI_TEMPERATURE", "0.2"))
     max_tokens = str(prefs.get("max_tokens") if prefs.get("max_tokens") not in (None, "") else os.environ.get("AI_MAX_TOKENS", "700"))
     local = "127.0.0.1" in base or "localhost" in base
-    label = os.environ.get("AI_LABEL") or (("Local: " if local else "Cloud: ") + model)
+    if os.environ.get("AI_LABEL"):
+        label = os.environ["AI_LABEL"]
+    elif provider in ("local", "custom"):
+        label = ("Local: " if local else "Cloud: ") + model
+    else:
+        label = preset.name.split(" (")[0].replace("Anthropic ", "").replace("Google ", "").replace("xAI ", "") + ": " + model
     return {
+        "provider": provider,
+        "kind": preset.kind,
         "base_url": base,
         "model": model,
         "api_key": key or None,
+        "key_env": preset.key_env,
         "label": label,
         "local": "1" if local else "0",
         "system_prompt": prompt,
@@ -212,16 +229,37 @@ def ai_settings() -> dict[str, str | None]:
 
 
 def public_ai_settings() -> dict:
+    """What the AI page may see: never a key, only whether each provider has one."""
+    from osint.ai_providers import PRESETS
+
     s = ai_settings()
     return {
+        "provider": s["provider"],
+        "kind": s["kind"],
         "base_url": s["base_url"],
         "model": s["model"],
         "label": s["label"],
         "local": s["local"] == "1",
         "has_key": bool(s["api_key"]),
+        "key_env": s["key_env"],
         "system_prompt": s["system_prompt"],
         "temperature": s["temperature"],
         "max_tokens": s["max_tokens"],
         "default_prompt": DEFAULT_EXPLAIN_PROMPT,
+        "providers": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "kind": p.kind,
+                "base_url": p.base_url,
+                "base_editable": p.base_editable,
+                "default_model": p.default_model,
+                "models": list(p.models),
+                "key_env": p.key_env,
+                "key_required": p.key_required,
+                "has_key": bool(os.environ.get(p.key_env, "").strip()),
+                "console_url": p.console_url,
+            }
+            for p in PRESETS.values()
+        ],
     }
-

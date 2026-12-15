@@ -1585,9 +1585,64 @@
     const form = $("#ai-form");
     if (!form) return;
     const out = $("#ai-out");
+    let presets = [];
+    try {
+      presets = JSON.parse(($("#ai-providers") || {}).textContent || "[]");
+    } catch (_) {
+      presets = [];
+    }
+    const sel = $("#ai-provider");
+    const preset = () => presets.find((p) => p.id === (sel && sel.value)) || null;
+    function fillModels(list) {
+      const dl = $("#ai-models");
+      if (!dl) return;
+      dl.textContent = "";
+      (list || []).forEach((m) => dl.appendChild(el("option", { value: m })));
+    }
+    function showPreset(switched) {
+      const p = preset();
+      if (!p) return;
+      const base = $("#ai-base");
+      if (switched || !p.base_editable) base.value = p.base_url;
+      base.readOnly = !p.base_editable;
+      base.setAttribute("aria-readonly", p.base_editable ? "false" : "true");
+      if (switched) $("#ai-model").value = p.default_model;
+      fillModels(p.models);
+      const label = $("#ai-key-label");
+      label.textContent = "API key ";
+      label.appendChild(el("code", { text: p.key_env }));
+      label.appendChild(document.createTextNode(" · " + (p.has_key ? "configured" : p.key_required ? "not set (required)" : "optional")));
+      const link = $("#ai-key-link");
+      if (link) {
+        link.hidden = !p.console_url;
+        if (p.console_url) link.href = p.console_url;
+      }
+      const note = $("#ai-temp-note");
+      if (note) note.textContent = p.kind === "anthropic" ? "(not sent to Claude: current models choose it themselves)" : "";
+    }
+    if (sel) {
+      sel.addEventListener("change", () => showPreset(true));
+      showPreset(false);
+    }
+    $("#ai-load-models") &&
+      $("#ai-load-models").addEventListener("click", async () => {
+        const p = preset();
+        if (out) {
+          out.classList.remove("hidden");
+          out.textContent = "Asking " + (p ? p.name : "the provider") + " for its models…";
+        }
+        try {
+          const d = await api("/api/ai/models?provider=" + encodeURIComponent(p ? p.id : ""));
+          fillModels(d.models);
+          if (out) out.textContent = d.models.length + " models available. Pick one in the Model field.\n\n" + d.models.join("\n");
+        } catch (err) {
+          if (out) out.textContent = err.message + (p && !p.has_key && p.key_required ? "\nSave the API key first." : "");
+        }
+      });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
+        provider: sel ? sel.value : undefined,
         base_url: $("#ai-base").value.trim(),
         model: $("#ai-model").value.trim(),
         system_prompt: $("#ai-prompt").value,
@@ -1602,6 +1657,8 @@
         $("#ai-key").value = "";
         if ($("#ai-clear-key")) $("#ai-clear-key").checked = false;
         toast(d.has_key ? "AI saved · key set" : "AI saved");
+        presets = d.providers || presets;
+        showPreset(false);
         if (out) {
           out.classList.remove("hidden");
           out.textContent = "Saved. " + (d.label || d.model);

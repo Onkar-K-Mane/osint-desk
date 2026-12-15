@@ -532,11 +532,19 @@ def create_app() -> FastAPI:
 
     @app.post("/api/ai/settings")
     async def api_ai_settings_save(request: Request) -> JSONResponse:
+        from osint.ai_providers import PRESETS
+
         body = await _json_or_form(request)
-        prefs = {}
         current = public_ai_settings()
-        base = str(body.get("base_url") or current["base_url"]).strip().rstrip("/")
-        model = str(body.get("model") or current["model"]).strip()
+        provider = str(body.get("provider") or current["provider"]).strip().lower()
+        if provider not in PRESETS:
+            return JSONResponse({"error": "unknown AI provider"}, status_code=400)
+        preset = PRESETS[provider]
+        switching = provider != current["provider"]
+        base = str(body.get("base_url") or (preset.base_url if switching else current["base_url"])).strip().rstrip("/")
+        if not preset.base_editable:
+            base = preset.base_url  # hosted providers: fixed endpoint, so a key only goes to its own service
+        model = str(body.get("model") or (preset.default_model if switching else current["model"])).strip()
         prompt = str(body.get("system_prompt") if body.get("system_prompt") is not None else current["system_prompt"])
         try:
             temperature = float(body.get("temperature") if body.get("temperature") not in (None, "") else current["temperature"])
@@ -550,21 +558,29 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": "base URL must start with http:// or https://"}, status_code=400)
         if not model:
             return JSONResponse({"error": "model is required"}, status_code=400)
-        temperature = max(0.0, min(temperature, 2.0))
-        max_tokens = max(64, min(max_tokens, 4000))
-        prefs = {
-            "base_url": base,
-            "model": model,
-            "system_prompt": prompt.strip(),
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        save_ai_prefs(prefs)
+        save_ai_prefs(
+            {
+                "provider": provider,
+                "base_url": base,
+                "model": model,
+                "system_prompt": prompt.strip(),
+                "temperature": max(0.0, min(temperature, 2.0)),
+                "max_tokens": max(64, min(max_tokens, 16000)),
+            }
+        )
         if "api_key" in body and str(body.get("api_key") or "").strip():
-            write_secret("AI_API_KEY", str(body.get("api_key")).strip())
+            write_secret(preset.key_env, str(body.get("api_key")).strip())
         elif body.get("clear_key"):
-            write_secret("AI_API_KEY", "")
+            write_secret(preset.key_env, "")
         return JSONResponse(public_ai_settings())
+
+    @app.get("/api/ai/models")
+    async def api_ai_models(provider: str = "") -> JSONResponse:
+        try:
+            models = await ai_mod.list_models(provider or None)
+        except ai_mod.AIError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=exc.status)
+        return JSONResponse({"models": models})
 
     @app.post("/api/ai/test")
     async def api_ai_test() -> JSONResponse:

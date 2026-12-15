@@ -1,11 +1,16 @@
-"""OpenAI-compatible AI backend. No silent fallback between providers."""
+"""AI features (extract, assess, ticket, explain) over one configured provider.
+
+Providers and wire protocols live in osint.ai_providers. No silent fallback between
+providers; AI output is untrusted (hard rule 4).
+"""
 
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
-import httpx
+from osint.ai_providers import ProviderError, claude_chat, claude_models, openai_chat, openai_models, preset_for
 
 from osint.config import ai_settings
 from osint.db import decompress_raw, lookup_bundle
@@ -21,54 +26,49 @@ class AIError(Exception):
 
 def backend_label() -> dict[str, str]:
     s = ai_settings()
-    return {"label": str(s["label"]), "model": str(s["model"]), "local": str(s["local"])}
+    return {"label": str(s["label"]), "model": str(s["model"]), "local": str(s["local"]), "provider": str(s["provider"])}
 
 
 async def chat(messages: list[dict[str, str]], *, max_tokens: int = 900, temperature: float = 0.2) -> str:
+    """Send one chat to the configured provider only (no fallback to another provider)."""
     s = ai_settings()
-    base = str(s["base_url"])
     model = str(s["model"])
-    key = s["api_key"]
-    headers = {"Content-Type": "application/json"}
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-    # Smaller context for local/small models
-    local = s["local"] == "1"
-    if local:
+    if not model:
+        raise AIError("No AI model set. Choose one on the AI page.", status=400)
+    preset = preset_for(s["provider"])
+    if preset.key_required and not s["api_key"] and preset.kind != "anthropic":
+        raise AIError(f"No API key for {preset.name}. Add {preset.key_env} on the AI page.", status=400)
+    if s["local"] == "1":
         max_tokens = min(max_tokens, 700)
-    payload = {
-        "model": model,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-    }
-    url = base + "/chat/completions"
+    else:
+        max_tokens = max(max_tokens, preset.min_output_tokens)
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-    except httpx.ConnectError as exc:
-        raise AIError(
-            f"AI backend unreachable at {base}. Start Ollama or set AI_BASE_URL. ({exc.__class__.__name__})",
-            status=503,
-        ) from exc
-    except httpx.HTTPError as exc:
-        raise AIError(f"AI backend error: {exc}", status=503) from exc
-    if resp.status_code >= 400:
-        raise AIError(
-            f"AI backend returned HTTP {resp.status_code}: {resp.text[:240]}",
-            status=resp.status_code if resp.status_code in {401, 404, 429} else 502,
-        )
+        if preset.kind == "anthropic":
+            reply = await claude_chat(s["api_key"], model, messages, max_tokens=max_tokens)
+            if reply.model and not reply.model.startswith(model):
+                # Server-side refusal fallback: still Claude, but say which model answered.
+                return f"[Answered by {reply.model}; {model} declined this request.]\n\n{reply.text}"
+            return reply.text
+        reply = await openai_chat(str(s["base_url"]), s["api_key"], model, messages, max_tokens=max_tokens, temperature=temperature)
+        return reply.text
+    except ProviderError as exc:
+        raise AIError(str(exc), status=exc.status) from exc
+
+
+async def list_models(provider: str | None = None) -> list[str]:
+    """Models the given provider (default: the configured one) offers to this key."""
+    s = ai_settings()
+    preset = preset_for(provider or s["provider"])
+    key = os.environ.get(preset.key_env, "").strip() or None
+    base = str(s["base_url"]) if preset.id == s["provider"] and preset.base_editable else preset.base_url
     try:
-        data = resp.json()
-    except json.JSONDecodeError as exc:
-        raise AIError("AI backend returned non-JSON.") from exc
-    choices = data.get("choices") or []
-    if not choices:
-        raise AIError("AI backend returned no choices.")
-    content = (choices[0].get("message") or {}).get("content") or ""
-    if not str(content).strip():
-        raise AIError("AI backend returned an empty reply.")
-    return str(content).strip()
+        if preset.kind == "anthropic":
+            return await claude_models(key)
+        if preset.key_required and not key:
+            raise AIError(f"Add {preset.key_env} first.", status=400)
+        return await openai_models(base, key)
+    except ProviderError as exc:
+        raise AIError(str(exc), status=exc.status) from exc
 
 
 def _temperature() -> float:
@@ -86,7 +86,7 @@ def _max_tokens(cap: int | None = None) -> int:
         n = int(float(s["max_tokens"] or 700))
     except (TypeError, ValueError):
         n = 700
-    n = max(64, min(n, 4000))
+    n = max(64, min(n, 16000))
     if cap is not None:
         n = min(n, cap)
     if s["local"] == "1":
