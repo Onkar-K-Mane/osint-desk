@@ -235,6 +235,7 @@ async def run_lookup(
     force: bool = False,
     force_full: bool = False,
     only_provider: str | None = None,
+    skip_keyed: bool = False,
 ) -> None:
     init_db()
     registry = get_registry()
@@ -341,6 +342,20 @@ async def run_lookup(
             continue
         if spec.mode == "local":
             work.append(spec)
+            continue
+        if skip_keyed and spec.mode == "api" and spec.key_required():
+            # Bulk import option: save the quota of keyed sources for manual lookups.
+            res = ProviderResult(
+                provider=spec.id,
+                provider_name=spec.name,
+                status=ResultStatus.SKIPPED,
+                skip_reason="bulk_keyless",
+                summary="Skipped: bulk import set to keyless sources only.",
+                open_source_url=deeplink_for(spec, ind),
+            )
+            persist_result(indicator_id, lookup_id, res)
+            results.append(res)
+            await BUS.publish(lookup_id, "provider_result", res.to_public_dict())
             continue
         if policy.lightweight and not force_full and spec.mode == "api":
             # lightweight: skip paid/quota APIs; still run no-key informational APIs? Architecture:

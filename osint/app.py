@@ -127,6 +127,21 @@ def create_app() -> FastAPI:
     async def bulk_page() -> RedirectResponse:
         return RedirectResponse(url="/", status_code=301)
 
+    @app.get("/batch", response_class=HTMLResponse)
+    async def batch_page(request: Request) -> HTMLResponse:
+        from osint import batch
+
+        return page(request, "batch.html", nav="batch", batches=batch.list_batches(), view=None, limit=batch.MAX_INDICATORS)
+
+    @app.get("/batch/{batch_id}", response_class=HTMLResponse)
+    async def batch_detail_page(request: Request, batch_id: str) -> Response:
+        from osint import batch
+
+        view = batch.batch_view(batch_id)
+        if view is None:
+            return RedirectResponse(url="/batch", status_code=303)
+        return page(request, "batch.html", nav="batch", batches=[], view=view, limit=batch.MAX_INDICATORS)
+
     @app.get("/maintain", response_class=HTMLResponse)
     async def maintain_page(request: Request) -> HTMLResponse:
         info = integrity_check()
@@ -810,6 +825,38 @@ def create_app() -> FastAPI:
         response = JSONResponse({"enabled": False})
         response.delete_cookie(access.COOKIE_NAME, path="/")
         return response
+
+    # ---- Bulk import (osint.batch) ----
+
+    @app.post("/api/batches")
+    async def api_batch_create(request: Request) -> JSONResponse:
+        from osint import batch
+
+        body = await _json_or_form(request)
+        try:
+            text = batch.upload_text(str(body.get("filename") or ""), str(body.get("text") or ""))
+            created = batch.create_batch(text, name=str(body.get("name") or body.get("filename") or ""), skip_keyed=bool(body.get("keyless_only")))
+        except batch.BatchError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return JSONResponse(created | {"url": f"/batch/{created['id']}"})
+
+    @app.get("/api/batches/{batch_id}")
+    async def api_batch_view(batch_id: str) -> JSONResponse:
+        from osint import batch
+
+        view = batch.batch_view(batch_id)
+        if view is None:
+            return JSONResponse({"error": "No such batch"}, status_code=404)
+        return JSONResponse(view)
+
+    @app.get("/api/batches/{batch_id}/export.csv")
+    async def api_batch_csv(batch_id: str) -> Response:
+        from osint import batch
+
+        data = batch.batch_csv(batch_id)
+        if data is None:
+            return JSONResponse({"error": "No such batch"}, status_code=404)
+        return Response(data, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f"attachment; filename=osint-batch-{batch_id}.csv"})
 
     # ---- Encrypted key backup (osint.keyvault) ----
 
