@@ -44,6 +44,7 @@ class SourceSpec:
     timeout_s: float = 15.0
     enabled: bool = True
     tier: str = "reputation"  # reputation | sandbox | facts | identity | link
+    evidence: str = ""  # engines | blocklist | community | sensors | score | sandbox | context (osint/evidence.py)
 
     def supports(self, t: IndicatorType) -> bool:
         return t in self.types
@@ -99,6 +100,7 @@ class Registry:
                 timeout_s=float(item.get("timeout_s", 15)),
                 enabled=bool(item.get("enabled", True)),
                 tier=_infer_tier(item, mode, verdict.style),
+                evidence=str(item.get("evidence") or ""),
             )
             self.sources[spec.id] = spec
 

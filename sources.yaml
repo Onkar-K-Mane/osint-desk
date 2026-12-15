@@ -2,6 +2,7 @@
 # (link-only sources need only this file). Keys never appear in this file.
 
 - id: abuseipdb
+  evidence: community
   name: AbuseIPDB
   types: [ip]
   mode: api
@@ -20,6 +21,7 @@
   tos_note: "Free plan; personal use"
 
 - id: virustotal
+  evidence: engines
   name: VirusTotal
   types: [ip, domain, url, hash]
   mode: api
@@ -41,6 +43,7 @@
   tos_note: "Public API: non-commercial use only. 4 requests/min on the free key."
 
 - id: urlhaus
+  evidence: blocklist
   name: URLhaus
   types: [url, domain, ip, hash]
   mode: api
@@ -60,6 +63,7 @@
   tos_note: "abuse.ch. Free query API; Auth-Key required (free to register). No file uploads."
 
 - id: malwarebazaar
+  evidence: blocklist
   name: MalwareBazaar
   types: [hash]
   mode: api
@@ -76,6 +80,7 @@
   tos_note: "abuse.ch. Free query API; Auth-Key required (free to register)."
 
 - id: threatfox
+  evidence: blocklist
   name: ThreatFox
   types: [hash, ip, domain, url]
   mode: api
@@ -95,6 +100,7 @@
   tos_note: "abuse.ch. Free query API; Auth-Key required (free to register)."
 
 - id: otx
+  evidence: community
   name: AlienVault OTX
   types: [ip, domain, hash, url]
   mode: api
@@ -115,6 +121,7 @@
   tos_note: "Free pulse API with a key."
 
 - id: greynoise_community
+  evidence: sensors
   name: GreyNoise Community
   types: [ip]
   mode: api
@@ -131,6 +138,7 @@
   tos_note: "Community quota is tiny. On-demand only."
 
 - id: ipqualityscore
+  evidence: score
   name: IPQualityScore
   types: [ip, url, email]
   mode: api
@@ -151,6 +159,7 @@
   tos_note: "Free key with daily cap. Fraud / proxy / email scoring."
 
 - id: apivoid
+  evidence: score
   name: APIVoid
   types: [ip, domain, url]
   mode: api
@@ -171,6 +180,7 @@
   tos_note: "Opt-in. 25 free credits total, then paid — stays off until you add a key and click Run."
 
 - id: hybrid_analysis
+  evidence: sandbox
   name: Hybrid Analysis
   types: [hash]
   mode: api
@@ -186,6 +196,7 @@
   tos_note: "Falcon Sandbox. Hash lookup only — never file uploads."
 
 - id: triage
+  evidence: sandbox
   name: Triage
   types: [hash]
   mode: api
@@ -338,6 +349,7 @@
   tos_note: "Known-benign file corpus. A hit is benign; a miss is unknown, not clean."
 
 - id: sans_isc
+  evidence: sensors
   name: SANS ISC (DShield)
   types: [ip]
   mode: api
@@ -354,6 +366,7 @@
   tos_note: "Free, no key. Sensor reports and threat-feed hits; score = max(reports, targets). Non-commercial use."
 
 - id: pulsedive
+  evidence: community
   name: Pulsedive
   types: [ip, domain, url]
   mode: api
@@ -374,6 +387,7 @@
   tos_note: "Works without a key at a low rate; a free key raises it. Risk none/low/medium/high/critical = 0-4: high = malicious, medium = suspicious."
 
 - id: feodo
+  evidence: blocklist
   name: Feodo Tracker
   types: [ip]
   mode: api
@@ -389,6 +403,7 @@
   tos_note: "abuse.ch botnet C2 blocklist, downloaded hourly and checked locally: the IP is never sent. No key. Online C2 = malicious, offline (recently active) = suspicious."
 
 - id: et_compromised
+  evidence: blocklist
   name: ET Compromised IPs
   types: [ip]
   mode: api
@@ -401,6 +416,7 @@
   tos_note: "Proofpoint Emerging Threats open list, downloaded hourly and checked locally: the IP is never sent. A hit is suspicious, not malicious."
 
 - id: cins_army
+  evidence: blocklist
   name: CINS Army
   types: [ip]
   mode: api
