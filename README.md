@@ -1,7 +1,7 @@
 # OSINT Desk
 
 Local, single-user SOC desk. Paste an alert or one IOC (IP, domain, URL, hash, email).
-The app extracts indicators, queries up to 32 sources in parallel and shows **one card
+The app extracts indicators, queries up to 38 sources in parallel and shows **one card
 per source** plus a short decision summary. It never blends sources into one score.
 
 ## Run
@@ -91,7 +91,10 @@ secret, not user accounts; it does not make the desk safe to publish widely.
 
 ## Sources
 
-`sources.yaml` lists 32 entries: 20 API, 2 local, 10 link-only. Link-only sources
+`sources.yaml` lists 38 entries: 26 API, 2 local, 10 link-only.
+No key needed for SANS ISC, Pulsedive (a free `PULSEDIVE_API_KEY` raises its 1 request/second
+limit), and four blocklist feeds (Feodo Tracker C2s, ET compromised IPs, CINS Army, Tor exit
+list) that are downloaded hourly and checked locally, so the looked-up IP is never sent. Link-only sources
 (ANY.RUN, HIBP, Talos, Censys, Shodan, X-Force, Spamhaus, MxToolbox, URLVoid, HE BGP) are
 links, never API calls. Reserved IPs (private, loopback, link-local, multicast, reserved)
 are blocked with a policy card and no external request.

@@ -1,7 +1,7 @@
 # CLAUDE.md — OSINT Desk (v0.5.0)
 
 Local, single-user SOC desk. The analyst pastes an alert or one IOC. The app extracts
-indicators, queries up to 32 sources in parallel, and shows one card per source plus a
+indicators, queries up to 38 sources in parallel, and shows one card per source plus a
 short decision summary. It never blends sources into one score.
 
 Repo: https://github.com/Onkar-K-Mane/osint-desk

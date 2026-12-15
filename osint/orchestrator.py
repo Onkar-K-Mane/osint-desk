@@ -461,7 +461,7 @@ async def _run_provider(
         await BUS.publish(lookup_id, "provider_result", res.to_public_dict())
         return res
 
-    if spec.mode == "api" and spec.key_env and not spec.key_present():
+    if spec.mode == "api" and spec.key_required() and not spec.key_present():
         return await emit(
             ProviderResult(
                 provider=spec.id,

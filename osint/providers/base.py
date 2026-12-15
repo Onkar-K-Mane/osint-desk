@@ -57,6 +57,7 @@ class Provider:
 
 
 _REGISTRY_IMPL: dict[str, Provider] = {}
+_LOADED = False
 
 
 def register(provider: Provider) -> Provider:
@@ -65,26 +66,32 @@ def register(provider: Provider) -> Provider:
 
 
 def get_provider(sid: str) -> Provider | None:
-    if not _REGISTRY_IMPL:
+    if not _LOADED:
         _load_all()
     return _REGISTRY_IMPL.get(sid)
 
 
 def all_providers() -> dict[str, Provider]:
-    if not _REGISTRY_IMPL:
+    if not _LOADED:
         _load_all()
     return _REGISTRY_IMPL
 
 
 def _load_all() -> None:
+    # A flag, not "registry is empty": importing one provider module directly registers it
+    # and must not stop the rest from loading.
+    global _LOADED
     # Local imports so modules register themselves.
     from osint.providers import (  # noqa: F401
         abuseipdb,
         apivoid,
+        cins_army,
         crtsh,
         disposable,
         dmarc,
         dns,
+        et_compromised,
+        feodo,
         geoasn,
         greynoise,
         hashlookup,
@@ -95,13 +102,18 @@ def _load_all() -> None:
         malwarebazaar,
         otx,
         popularity,
+        pulsedive,
         rdap,
+        sans_isc,
         threatfox,
+        tor_exit,
         triage,
         urlhaus,
         urlscan,
         virustotal,
     )
+
+    _LOADED = True
 
 
 def expires_for(spec: SourceSpec, parsed: ParsedResult, status: ResultStatus):
