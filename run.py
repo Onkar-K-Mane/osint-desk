@@ -11,7 +11,11 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from osint.config import DEFAULT_PORT, load_secrets, ensure_data_dir
+# Preview/Colab proxies use varied Host headers. osint.config reads this at import time,
+# so the default must be set before that import.
+os.environ.setdefault("OSINT_STRICT_HOSTS", "0")
+
+from osint.config import DEFAULT_PORT, load_secrets, ensure_data_dir  # noqa: E402
 
 
 def main() -> None:
@@ -19,7 +23,6 @@ def main() -> None:
     load_secrets()
     # Colab / preview entry point: bind all interfaces unless OSINT_HOST says otherwise.
     host = os.environ.get("OSINT_HOST", "0.0.0.0")
-    os.environ.setdefault("OSINT_STRICT_HOSTS", "0")  # preview/Colab proxies use varied Host headers
     port = int(os.environ.get("OSINT_PORT", str(DEFAULT_PORT)))
     import uvicorn
 

@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 
 os.environ.setdefault("OSINT_HOST", "127.0.0.1")
 os.environ.setdefault("OSINT_PORT", "8080")
+os.environ.setdefault("OSINT_STRICT_HOSTS", "1")  # loopback only: keep the strict Host check
 
 from run import main
 
