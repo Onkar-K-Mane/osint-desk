@@ -26,7 +26,7 @@ step, no frontend framework, no accounts, no Redis.
 | UI | `osint/templates/`, `osint/static/js/app.js` (investigate/stream/cards), `osint/static/js/ux.js` (palette, help, density, report export, connection banner, drafts), `osint/static/js/boot.js` (theme/density before paint), `osint/static/css/app.css` |
 
 ## Sources
-38 entries in `sources.yaml`: 26 `api`, 2 `local`, 10 `link_only`.
+39 entries in `sources.yaml`: 26 `api`, 3 `local`, 10 `link_only`.
 Blocklist feeds (`feodo`, `et_compromised`, `cins_army`, `tor_exit`) subclass
 `providers/feeds.py:FeedProvider`: the list is downloaded at most hourly into memory (stale copy
 kept on failure), lookups are local, and only the hit plus feed metadata is stored as raw.
@@ -112,6 +112,13 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Known-good list: `osint/known_good.py` (table `known_good`, kinds domain/ip/cidr/hash/email,
+  in-memory index reset on edit, cached `known_good` results expired on edit),
+  `policy.evaluate` returns lightweight with reason "on your known-good list" after the
+  reserved/internal checks, local source `known_good` (style allowlist; misses hidden in cards
+  and bulk), `seen_before` adds `known_good`. API `GET/POST /api/known-good` (single or
+  `entries` lines), `DELETE /api/known-good/{id}`; Maintain card; lookup button.
+- PSL fix: `public_suffix` now picks the longest matching rule (`bbc.co.uk` → `co.uk`, was `uk`).
 - Fast triage: `osint/triage.py` (`seen_before`, `triage_state`, `bulk_verdict`).
   `/api/lookups/{id}` adds `seen` (verdicts at or before the lookup start, earlier lookups,
   cases, tags, `new`); `GET /api/triage?lookups=` for chip marks; `POST /api/verdicts/bulk`;

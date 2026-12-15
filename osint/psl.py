@@ -50,19 +50,20 @@ class PublicSuffixList:
         for i in range(n):
             candidate = ".".join(labels[i:])
             parent = ".".join(labels[i + 1 :]) if i + 1 < n else ""
-            if candidate in self.exceptions:
+            # Keep the first (leftmost, i.e. longest) match of each kind: the prevailing rule
+            # is the one with the most labels ("co.uk" beats "uk").
+            if exception_at is None and candidate in self.exceptions:
                 exception_at = i
-            if parent in self.wildcards:
+            if wildcard_at is None and parent in self.wildcards:
                 wildcard_at = i
-            if candidate in self.rules:
+            if rule_at is None and candidate in self.rules:
                 rule_at = i
         if exception_at is not None:
             # exception: public suffix is everything after the leftmost label of the exception
             return ".".join(labels[exception_at + 1 :]) if exception_at + 1 < n else ""
-        if wildcard_at is not None:
-            return ".".join(labels[wildcard_at:])
-        if rule_at is not None:
-            return ".".join(labels[rule_at:])
+        matches = [i for i in (wildcard_at, rule_at) if i is not None]
+        if matches:
+            return ".".join(labels[min(matches):])
         # default: last label
         return labels[-1]
 

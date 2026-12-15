@@ -2037,3 +2037,9 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .batch-table .call-false_positive, .batch-table .call-benign { color: var(--benign); }
 .batch-table .call-monitoring { color: var(--suspicious); }
 .batch-table .seen-hint { display: block; font-size: var(--text-2xs); }
+
+/* Known good */
+.kg-card { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-3); }
+.kg-filter { max-width: 260px; margin-left: auto; }
+.kg-wrap { overflow: auto; max-height: 320px; border-radius: var(--radius-md); box-shadow: var(--shadow-border); }
+#mark-known-good { justify-content: center; }

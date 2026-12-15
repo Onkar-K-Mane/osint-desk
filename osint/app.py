@@ -146,8 +146,10 @@ def create_app() -> FastAPI:
 
     @app.get("/maintain", response_class=HTMLResponse)
     async def maintain_page(request: Request) -> HTMLResponse:
+        from osint import known_good
+
         info = integrity_check()
-        return page(request, "maintain.html", nav="maintain", info=info)
+        return page(request, "maintain.html", nav="maintain", info=info, known_good=known_good.list_entries())
 
     def history_items(q: str, type: str, tag: str) -> tuple[list[dict[str, Any]], str, str]:
         """History rows; a '#tag' word in the search box filters by tag like the tag picker."""
@@ -504,6 +506,41 @@ def create_app() -> FastAPI:
         except (ValueError, TypeError):
             return JSONResponse({"error": "verdict must be escalated, false_positive, benign, or monitoring, with a list of indicator_ids"}, status_code=400)
         return JSONResponse({"ok": True, "updated": n})
+
+    # ---- Known-good list (osint.known_good) ----
+
+    @app.get("/api/known-good")
+    async def api_known_good() -> JSONResponse:
+        from osint import known_good
+
+        return JSONResponse({"entries": known_good.list_entries()})
+
+    @app.post("/api/known-good")
+    async def api_known_good_add(request: Request) -> JSONResponse:
+        """One entry ({value, note}) or many ({entries: "one per line, # note"})."""
+        from osint import known_good
+
+        body = await _json_or_form(request)
+        lines = str(body.get("entries") or "").splitlines() if body.get("entries") else [f"{body.get('value') or ''} # {body.get('note') or ''}"]
+        added, errors = [], []
+        for line in lines[:1000]:
+            value, _, note = line.partition("#")
+            if not value.strip():
+                continue
+            try:
+                added.append(known_good.add_entry(value, note))
+            except known_good.KnownGoodError as exc:
+                errors.append({"value": value.strip()[:200], "error": str(exc)})
+        status = 400 if errors and not added else 200
+        return JSONResponse({"added": added, "errors": errors, "entries": known_good.list_entries()}, status_code=status)
+
+    @app.delete("/api/known-good/{entry_id}")
+    async def api_known_good_remove(entry_id: int) -> JSONResponse:
+        from osint import known_good
+
+        if not known_good.remove_entry(entry_id):
+            return JSONResponse({"error": "No such entry."}, status_code=404)
+        return JSONResponse({"ok": True, "entries": known_good.list_entries()})
 
     @app.get("/api/tags")
     async def api_tags() -> JSONResponse:

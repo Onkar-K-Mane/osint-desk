@@ -120,6 +120,7 @@
 
   function hiddenCard(data) {
     if (data.skip_reason === "link_only") return true;
+    if (data.provider === "known_good" && data.status === "not_found") return true; // a miss is noise
     if (data.status === "rate_limited" || data.status === "queued") return false;
     if (data.skip_reason === "quota_reserved") return false;
     const k = badgeKind(data);
@@ -1135,6 +1136,14 @@
       box.appendChild(document.createTextNode(" This desk has no earlier lookups, verdicts, cases or tags for it."));
       return;
     }
+    const kg = seen.known_good;
+    if (kg) {
+      box.classList.add("v-benign");
+      box.appendChild(el("strong", { text: "Known good for us." }));
+      box.appendChild(document.createTextNode(" On your list as " + defang(kg.value) + (kg.kind === "domain" ? " (and subdomains)" : "") + (kg.note ? " — " + kg.note : "") + "."));
+      if (!seen.prior_verdict && !seen.earlier_lookups && !(seen.cases || []).length) return;
+      box.appendChild(document.createTextNode(" "));
+    }
     box.appendChild(el("strong", { text: "Seen before." }));
     const p = seen.prior_verdict;
     if (p) {
@@ -1637,7 +1646,78 @@
     }
   }
 
+  async function markKnownGood() {
+    const lu = (state.lookups || []).find((l) => l.lookup_id === state.focusLookup);
+    if (!lu) return toast("Wait for the lookup to start");
+    const note = window.prompt("Add " + defang(lu.value) + " to your known-good list?" + (lu.type === "url" ? " (its host is added)" : "") + "\nOptional note:", "");
+    if (note === null) return;
+    try {
+      const d = await api("/api/known-good", { method: "POST", json: { value: lu.value, note: note } });
+      if (d.errors && d.errors.length) return toast(d.errors[0].error);
+      const e = d.added[0];
+      toast("Known good: " + defang(e.value) + (e.kind === "domain" ? " and its subdomains" : "") + ". Applies to new lookups.");
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  function initKnownGood() {
+    const node = $("#kg-data");
+    if (!node) return;
+    let entries = JSON.parse(node.textContent);
+    const out = $("#kg-out");
+    const paint = () => {
+      const body = $("#kg-rows");
+      const q = ($("#kg-filter").value || "").toLowerCase();
+      body.textContent = "";
+      const shown = entries.filter((e) => !q || (e.value + " " + e.note).toLowerCase().includes(q));
+      if (!shown.length) {
+        body.appendChild(el("tr", {}, el("td", { colspan: "4", class: "bc-empty", text: entries.length ? "No match." : "Nothing yet." })));
+        return;
+      }
+      shown.forEach((e) => {
+        const rm = el("button", { type: "button", class: "btn btn-sm", "aria-label": "Remove " + defang(e.value), text: "Remove" });
+        rm.addEventListener("click", async () => {
+          try {
+            entries = (await api("/api/known-good/" + e.id, { method: "DELETE" })).entries;
+            paint();
+          } catch (err) {
+            toast(err.message);
+          }
+        });
+        body.appendChild(
+          el("tr", {}, el("td", { class: "bv", text: defang(e.value) }), el("td", { text: e.kind === "domain" ? "domain + subdomains" : e.kind }), el("td", { text: e.note || "" }), el("td", {}, rm))
+        );
+      });
+    };
+    $("#kg-filter").addEventListener("input", paint);
+    $("#kg-add").addEventListener("click", async () => {
+      const text = $("#kg-input").value;
+      if (!text.trim()) return;
+      try {
+        const res = await fetch("/api/known-good", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+          body: JSON.stringify({ entries: text }),
+        });
+        const d = await res.json();
+        if (d.entries) entries = d.entries;
+        const errs = d.errors || [];
+        out.textContent = (d.added || []).length + " added" + (errs.length ? ". Not added: " + errs.map((x) => x.value + " (" + x.error + ")").join("; ") : ".");
+        if (!errs.length) $("#kg-input").value = "";
+        else $("#kg-input").value = errs.map((x) => x.value).join("\n");
+        paint();
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    });
+    paint();
+  }
+
   function initOrg() {
+    initKnownGood();
+    $("#mark-known-good") && $("#mark-known-good").addEventListener("click", markKnownGood);
     const input = $("#ind-tags");
     if (!input) return;
     input.addEventListener("keydown", (e) => {

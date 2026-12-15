@@ -90,6 +90,29 @@ def _host_internal(host: str) -> str | None:
 
 
 def evaluate(ind: Indicator) -> PolicyDecision:
+    """Reserved/internal blocks first (hard rule 3); then the analyst's known-good list; then the
+    popularity allowlist."""
+    decision = _evaluate(ind)
+    if not decision.allow_external:
+        return decision
+    from osint import known_good
+
+    entry = known_good.match(ind)
+    if entry:
+        return PolicyDecision(
+            allow_external=True,
+            lightweight=True,
+            reason="on your known-good list",
+            local_summary=(
+                f"Matches your known-good list: {known_good.describe(entry)}. Running a lightweight "
+                "lookup (no keyed or quota APIs). Use Full lookup to query every API."
+            ),
+            tags=["known-good", "lightweight"],
+        )
+    return decision
+
+
+def _evaluate(ind: Indicator) -> PolicyDecision:
     if ind.type == IndicatorType.IP:
         ip = ipaddress.ip_address(ind.value)
         reason = _ip_blocked_reason(ip)
