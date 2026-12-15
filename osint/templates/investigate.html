@@ -25,6 +25,8 @@
         <button type="button" class="chip js-example" data-value="From: bad@evil.example.com&#10;URL: hxxp://malware[.]example[.]com/gate.php&#10;IP: 8.8.8.8&#10;Hash: 44d88612fea8a8f36de82e1278abb02f">Alert blob</button>
       </div>
       <div class="run-group">
+        <button type="button" class="btn btn-ghost" id="eml-pick" title="Upload a suspicious email (.eml): sender, links, attachments are extracted and labelled. The email is not stored.">Email (.eml)</button>
+        <input type="file" id="eml-file" accept=".eml,message/rfc822" class="sr-only" tabindex="-1" aria-hidden="true">
         <label class="chk" title="Let the configured AI find indicators the extractor missed. Results still pass local validation.">
           <input type="checkbox" id="use-ai"> AI extract
         </label>
@@ -79,6 +81,7 @@
   <div id="live" class="hidden">
     <div class="results-layout">
       <div class="results-main">
+        <section id="eml-panel" class="eml-panel hidden" aria-label="Email under investigation"></section>
         <div id="seen-before" class="seen-before hidden" role="status" aria-live="polite"></div>
         <aside id="summary-panel" class="summary-panel hidden" aria-label="Decision"></aside>
         <div class="sticky-desk sticky-results">

@@ -88,6 +88,18 @@ API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
   malicious or undecided first, select rows (`X` or checkboxes) to set a verdict or add them to
   a case in one go, and the same `J`/`K`/`E`/`F`/`B`/`M` keys with auto-advance.
 
+### Phishing email (.eml)
+
+On Investigate, press **Email (.eml)** or drop an `.eml` file on the input box. The desk parses
+it locally (the email is not stored) and looks up every indicator, each labelled with where it
+came from: sender IP (first external `Received` hop), relay IPs, `X-Originating-IP`, From /
+Reply-To / Return-Path / Message-ID addresses and domains, links in the text and HTML (Microsoft
+Safe Links, Proofpoint URL Defense and Google redirects unwrapped to the real target) and
+attachment SHA-256 hashes. The panel also shows SPF / DKIM / DMARC as the receiving server
+recorded them and flags a Reply-To or Return-Path domain that differs from From. Internal hops
+and IPv6 addresses are listed but not looked up. **Create case from this email** makes a case
+tagged `phishing` with the header summary as notes. Outlook `.msg` files: save as `.eml` first.
+
 ### Known good for us
 
 Maintain → **Known good for us** holds your organisation's domains (subdomains included), IP
