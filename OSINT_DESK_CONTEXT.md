@@ -112,6 +112,12 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Watch open cases: `osint/watch.py` (tables watch_state, watch_changes created on demand),
+  LookupTrigger.WATCH, hourly scheduler started at app startup (first tick after 5 min) that
+  re-checks open-case indicators older than OSINT_WATCH_HOURS (24; 0 = off; db_meta
+  watch_enabled toggle). Per-source outcome diff via `batch.outcome`, errors ignored. APIs:
+  GET/PUT /api/watch, POST /api/cases/{id}/recheck, GET /api/cases/{id}/changes,
+  POST /api/cases/{id}/changes/seen. Nav badge `watch_unseen`; forget_indicator cleans up.
 - Age signals: `osint/age.py`; RDAP queries the registrable domain and puts Registered / Domain
   age / Last changed / Registered domain first, tags newly-registered (<30 d) or young-domain
   (<180 d); crt.sh adds First certificate / Certificate history and new-certificate-history.

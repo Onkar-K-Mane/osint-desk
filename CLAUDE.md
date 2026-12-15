@@ -23,7 +23,8 @@ Colab: `run.py` or `startup.sh` bind 0.0.0.0:8080. Both call `uvicorn osint.app:
 
 Env: `OSINT_HOST`, `OSINT_PORT` (8080), `OSINT_DATA_DIR` (default `data/app`: SQLite,
 `secrets.env`, `session.secret`, `ai.json`), `OSINT_STRICT_HOSTS`, `OSINT_ALLOW_EXTENSIONS`,
-`OSINT_ACCESS_KEY` (optional access passphrase, `osint/access.py`).
+`OSINT_ACCESS_KEY` (optional access passphrase, `osint/access.py`), `OSINT_WATCH_HOURS`
+(24; re-check open cases, `osint/watch.py`; 0 = off).
 
 ## Stack
 FastAPI (one process), SQLite + FTS5 trigram, Jinja2, vanilla JS (`osint/static/js/app.js`)
@@ -45,6 +46,8 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 - `osint/db.py` schema, FTS, verdicts, raw bodies; `osint/keyvault.py` encrypted key backup
 - `osint/access.py` optional access passphrase; `osint/colab.py` Colab quick start + tunnel
 - `osint/summary.py` server-side summary
+- `osint/watch.py` re-checks open-case indicators and records per-source changes; `osint/age.py`
+  domain / certificate age from RDAP and crt.sh
 - `osint/static/js/app.js`, `osint/static/css/app.css`, `osint/templates/`
 - `tests/` detect, policy, summary, verdict, security, hunt
 
