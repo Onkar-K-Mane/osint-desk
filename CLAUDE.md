@@ -1,7 +1,7 @@
 # CLAUDE.md — OSINT Desk (v0.5.0)
 
 Local, single-user SOC desk. The analyst pastes an alert or one IOC. The app extracts
-indicators, queries up to 38 sources in parallel, and shows one card per source plus a
+indicators, queries up to 39 sources in parallel, and shows one card per source plus a
 short decision summary. It never blends sources into one score.
 
 Repo: https://github.com/Onkar-K-Mane/osint-desk
@@ -35,7 +35,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 - `osint/app.py` pages + HTTP API
 - `osint/detect.py` `classify_one`, `extract_indicators`
 - `osint/defang.py` refang / defang
-- `osint/policy.py` reserved-IP decision
+- `osint/policy.py` reserved-IP decision, then the known-good list (`osint/known_good.py`)
 - `osint/orchestrator.py` fan-out, cache, children, rollup, SSE
 - `osint/registry.py` loads `sources.yaml`
 - `osint/providers/` one module per API source

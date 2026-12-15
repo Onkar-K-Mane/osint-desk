@@ -1,7 +1,7 @@
 # OSINT Desk
 
 Local, single-user SOC desk. Paste an alert or one IOC (IP, domain, URL, hash, email).
-The app extracts indicators, queries up to 38 sources in parallel and shows **one card
+The app extracts indicators, queries up to 39 sources in parallel and shows **one card
 per source** plus a short decision summary. It never blends sources into one score.
 
 ## Run
@@ -88,6 +88,16 @@ API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
   malicious or undecided first, select rows (`X` or checkboxes) to set a verdict or add them to
   a case in one go, and the same `J`/`K`/`E`/`F`/`B`/`M` keys with auto-advance.
 
+### Known good for us
+
+Maintain → **Known good for us** holds your organisation's domains (subdomains included), IP
+addresses and CIDR ranges (no wider than /8), vendor domains, file hashes and email addresses,
+one per line with an optional `# note`; or press **Known good for us** on a lookup. A match gets
+its own **Your known-good list** card (benign, attributed to your list), a "Known good for us"
+line in the seen-before banner, and a lightweight lookup that skips keyed and quota APIs until
+you run a full lookup. Reserved addresses are still blocked first; public suffixes such as
+`co.uk` are refused.
+
 ### Cases, tags and notes
 
 **Cases** (`/cases`) group indicators under a title with an open/closed status, tags and one
@@ -137,7 +147,7 @@ secret, not user accounts; it does not make the desk safe to publish widely.
 
 ## Sources
 
-`sources.yaml` lists 38 entries: 26 API, 2 local, 10 link-only.
+`sources.yaml` lists 39 entries: 26 API, 3 local, 10 link-only.
 No key needed for SANS ISC, Pulsedive (a free `PULSEDIVE_API_KEY` raises its 1 request/second
 limit), and four blocklist feeds (Feodo Tracker C2s, ET compromised IPs, CINS Army, Tor exit
 list) that are downloaded hourly and checked locally, so the looked-up IP is never sent. Link-only sources
