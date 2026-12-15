@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import escape
 
 from osint import cases as cases_mod
+from osint import triage
 from osint.config import DATA_DIR, APP_NAME, APP_VERSION, load_secrets, write_secret, has_key, ai_settings, public_ai_settings, save_ai_prefs
 from osint.db import (
     lookup_is_over,
@@ -371,6 +372,7 @@ def create_app() -> FastAPI:
                 "children": [dict(c) for c in bundle["children"]],
                 "analyst": active_analyst_verdict(int(bundle["indicator"]["id"])),
                 "analyst_history": analyst_history(int(bundle["indicator"]["id"])),
+                "seen": triage.seen_before(int(bundle["indicator"]["id"]), bundle["lookup"]["started_at"]),
                 "tags": cases_mod.get_tags("indicator", int(bundle["indicator"]["id"])),
                 "cases": cases_mod.cases_for_indicator(int(bundle["indicator"]["id"])),
             }
@@ -488,6 +490,21 @@ def create_app() -> FastAPI:
         status = 404 if str(exc).startswith("No such") else 400
         return JSONResponse({"error": str(exc)}, status_code=status)
 
+    @app.get("/api/triage")
+    async def api_triage(lookups: str = "") -> JSONResponse:
+        ids = [x for x in lookups.split(",") if x.strip()][: triage.MAX_BULK]
+        return JSONResponse({"lookups": triage.triage_state(ids)})
+
+    @app.post("/api/verdicts/bulk")
+    async def api_bulk_verdict(request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        try:
+            ids = [int(x) for x in (body.get("indicator_ids") or [])]
+            n = triage.bulk_verdict(ids, str(body.get("verdict") or ""), str(body.get("note") or ""))
+        except (ValueError, TypeError):
+            return JSONResponse({"error": "verdict must be escalated, false_positive, benign, or monitoring, with a list of indicator_ids"}, status_code=400)
+        return JSONResponse({"ok": True, "updated": n})
+
     @app.get("/api/tags")
     async def api_tags() -> JSONResponse:
         return JSONResponse({"tags": cases_mod.all_tags()})
@@ -549,6 +566,14 @@ def create_app() -> FastAPI:
     async def api_case_add(case_id: int, request: Request) -> JSONResponse:
         body = await _json_or_form(request)
         try:
+            many = body.get("indicator_ids")
+            if isinstance(many, list):
+                case = cases_mod.get_case(case_id)
+                if case is None:
+                    raise cases_mod.CaseError("No such case.")
+                for iid in many[: triage.MAX_BULK]:
+                    case = cases_mod.add_indicator(case_id, indicator_id=int(iid))
+                return JSONResponse(case)
             ind_id = body.get("indicator_id")
             case = cases_mod.add_indicator(case_id, indicator_id=int(ind_id) if ind_id is not None else None, value=str(body.get("value") or ""))
         except (cases_mod.CaseError, ValueError) as exc:
