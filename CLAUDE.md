@@ -33,7 +33,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 
 ## Code map
 - `osint/app.py` pages + HTTP API
-- `osint/detect.py` `classify_one`, `extract_indicators`
+- `osint/detect.py` `classify_one`, `extract_indicators`; `osint/eml.py` phishing .eml parsing
 - `osint/defang.py` refang / defang
 - `osint/policy.py` reserved-IP decision, then the known-good list (`osint/known_good.py`)
 - `osint/orchestrator.py` fan-out, cache, children, rollup, SSE
