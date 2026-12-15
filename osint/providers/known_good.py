@@ -21,13 +21,15 @@ class KnownGood(Provider):
         data = json.loads(raw.body or b"{}")
         entry = data.get("entry")
         if data.get("hit") and entry:
-            facts = [Fact("Entry", entry["value"]), Fact("Kind", entry["kind"])]
+            category = entry.get("category") or "trusted"
+            facts = [Fact("List", known_good.category_label(entry)), Fact("Entry", entry["value"]), Fact("Kind", entry["kind"])]
             if entry.get("note"):
                 facts.append(Fact("Note", entry["note"]))
+            lead = {"ours": "Ours, on your list", "approved": "Approved app or vendor, on your list"}.get(category, "On your known-good list")
             return ParsedResult(
-                summary=f"On your known-good list: {known_good.describe(entry)}.",
+                summary=f"{lead}: {known_good.describe(entry)}.",
                 facts=facts,
-                tags=["known-good"],
+                tags=["known-good"] + ([category] if category != "trusted" else []),
                 allowlist_hit=True,
                 status=ResultStatus.OK,
             )

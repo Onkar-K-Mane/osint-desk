@@ -93,7 +93,9 @@ export function decisionStance(results) {
   // Same rule as the desk: no hits from fewer than 3 reputation/sandbox sources is not "benign".
   const judged = vis.filter((r) => r.evidence && r.evidence.kind !== "context" && ["clean", "notfound", "benign"].includes(badgeKind(r)));
   const stillRunning = (results || []).some((r) => r.status === "queued");
-  if (answered.length && judged.length < 3 && !stillRunning) {
+  // an allowlist (popularity, your lists) vouching for it explains a lightweight lookup
+  const vouched = vis.some((r) => badgeKind(r) === "benign");
+  if (answered.length && judged.length < 3 && !stillRunning && !vouched) {
     return {
       cls: "info",
       title: "Not enough coverage",

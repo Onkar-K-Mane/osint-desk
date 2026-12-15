@@ -133,3 +133,52 @@ def test_seen_banner_mentions_the_list():
     known_good.add_entry("acme.com", "corp")
     seen = triage.seen_before(upsert_indicator(classify_one("hr.acme.com")))
     assert seen["known_good"]["value"] == "acme.com" and seen["new"] is False
+
+
+def test_categories_default_set_and_kept_on_readd():
+    e = known_good.add_entry("cat-test.example-q.com", "corp")
+    assert e["category"] == "trusted"
+    assert known_good.add_entry("cat-test.example-q.com", "", "ours")["category"] == "ours"
+    assert known_good.add_entry("cat-test.example-q.com", "new note")["category"] == "ours"  # kept
+    assert known_good.add_entry("zoom-cat.example-q.com", "", "bogus")["category"] == "trusted"
+    assert known_good.category_label({"category": "approved"}) == "Approved app or vendor"
+
+
+def test_old_table_gains_category_column():
+    from osint.db import get_conn
+
+    c = get_conn()
+    c.execute("DROP TABLE IF EXISTS known_good")
+    c.execute("CREATE TABLE known_good (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, UNIQUE (kind, value))")
+    c.execute("INSERT INTO known_good(kind, value, note, created_at) VALUES ('domain', 'legacy.example-q.com', '', '2026-01-01T00:00:00Z')")
+    c.commit()
+    known_good.ensure_schema()
+    assert known_good.list_entries()[0]["category"] == "trusted"
+
+
+def test_provider_names_the_list():
+    import json as _json
+
+    from osint.models import RawResponse
+    from osint.providers.base import get_provider
+
+    p = get_provider("known_good")
+    entry = {"kind": "domain", "value": "acme-q.com", "note": "corp", "category": "ours"}
+    parsed = p.parse(RawResponse(status_code=200, url="local://", body=_json.dumps({"hit": True, "entry": entry}).encode()), classify_one("vpn.acme-q.com"))
+    assert parsed.summary == "Ours, on your list: acme-q.com (and its subdomains) — corp."
+    assert parsed.facts[0].label == "List" and parsed.facts[0].value == "Ours" and "ours" in parsed.tags
+    entry["category"] = "approved"
+    parsed = p.parse(RawResponse(status_code=200, url="local://", body=_json.dumps({"hit": True, "entry": entry}).encode()), classify_one("acme-q.com"))
+    assert parsed.summary.startswith("Approved app or vendor, on your list")
+
+
+def test_api_takes_a_category():
+    from fastapi.testclient import TestClient
+
+    from osint.app import create_app
+
+    client = TestClient(create_app())
+    h = {"X-CSRF-Token": client.get("/api/session").json()["csrf"]}
+    d = client.post("/api/known-good", json={"entries": "okta-q.example-q.com # SSO\nacme-r.example-q.com", "category": "approved"}, headers=h).json()
+    assert [e["category"] for e in d["added"]] == ["approved", "approved"]
+    assert 'id="kg-category"' in client.get("/maintain").text

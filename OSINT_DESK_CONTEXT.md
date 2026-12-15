@@ -112,6 +112,11 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Is it ours?: `known_good.category` (ours | approved | trusted; column added by ensure_schema,
+  re-add keeps it unless given), POST /api/known-good takes `category`; provider adds a "List"
+  fact and summary lead. Card line `isItOurs()` from the focused lookup's known_good result
+  (+ popularity as context). Thin-coverage stance and warning are skipped when an allowlist
+  vouches (desk and extension).
 - Coverage: `coverage()` in app.js groups the focused lookup's reputation / sandbox results
   (evidence kind != context) into flagged, no record, known legitimate, errored, no key, not run;
   sandbox gap for hash / url. `decisionStance` (desk and `extension/lib/ioc.js`) returns

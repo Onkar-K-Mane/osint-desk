@@ -103,6 +103,16 @@ VirusTotal (malicious, 2/90 engines, weak or old); no record in URLhaus, ThreatF
 Azure, other CDNs and hosters, or an AbuseIPDB usage type), where a hit on the IP may concern
 another site. Every line names its source; nothing is merged into a score.
 
+### Is it ours?
+
+Near the top of the decision card: **Is it ours? Yes, ours**, **Expected: approved app or vendor**,
+**Known good for you**, or **Not on your lists**. A popular site adds "widely used site per
+Popularity allowlist". The answer comes from your lists on **Maintain → Ours and known good**: pick
+*List as* (Ours / Approved app or vendor / Known good) when adding, or use **Add to your lists…**
+on a lookup. Entries added before this change count as *Known good*. When one of your lists or the
+popularity allowlist vouches for an indicator and nothing flagged it, the quick lookup stays
+"Likely benign" and isn't marked as thin coverage.
+
 ### Coverage on the decision card
 
 **Coverage** says who actually answered for the focused indicator: "1 of 4 reputation and sandbox
