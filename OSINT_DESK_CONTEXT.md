@@ -112,6 +112,11 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- AI triage suggestion: `ai.suggest_triage` (structured digest, no raw bodies; prompt says source
+  text is data), `_parse_suggestion` keeps known calls only and reasons citing a source present in
+  the lookup, else "undecided"; `conflicts` lists flagged sources when the lean is benign / FP.
+  POST /api/ai/suggest, in-memory cache per (lookup, AI label). Pref `triage_suggest` in ai.json
+  (default off) → `ai_suggest` page context → `#ai-suggest-box[data-auto]`. Never writes a verdict.
 - Exports: `osint/exports.py` builds per-indicator rows (analyst call + per-source malicious /
   suspicious hits from the latest non-child lookup, or the batch's own lookup). Ticket text
   (jira / text) is defanged; MISP event JSON and block lists carry live values and are served
