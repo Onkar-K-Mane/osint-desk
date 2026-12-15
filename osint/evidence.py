@@ -47,7 +47,8 @@ def kind_for(provider: str, tier: str) -> str:
     spec = get_registry().sources.get(provider)
     if spec and spec.evidence in KIND_LABEL:
         return spec.evidence
-    return _BY_TIER.get(tier, "context")
+    # the registry's tier wins: skipped results (no key) are built without one
+    return _BY_TIER.get(spec.tier if spec else tier, "context")
 
 
 def _freshness(days: int) -> str:

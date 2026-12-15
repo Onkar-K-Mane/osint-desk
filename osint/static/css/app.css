@@ -2121,3 +2121,7 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .ev-bits .ev-aging { color: var(--fg); }
 .sum-note { margin: 4px 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .sum-note.warn { color: var(--suspicious); font-weight: 650; }
+.sum-note.cov.muted { color: var(--fg-muted); }
+.sum-note .cov-link { white-space: nowrap; }
+.card-face > .sum-note { margin: -4px 0 0; }
+.card-face > .section-label + .sum-note { margin-top: 0; }

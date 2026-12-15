@@ -292,3 +292,42 @@ def test_bulk_table_keys_and_bulk_verdict(page, server):
     page.select_option("#bt-verdict", "benign")
     page.locator(".call-benign").nth(1).wait_for()  # rows 2 and 3 re-marked benign
     assert page.errors == []
+
+
+SEED_THIN = r'''
+from osint.db import init_db, create_lookup, finish_lookup, persist_result, upsert_indicator
+from osint.detect import classify_one
+from osint.models import ProviderResult, ResultStatus, Verdict, Fact
+init_db()
+iid = upsert_indicator(classify_one("44d88612fea8a8f36de82e1278abb02f"))
+create_lookup("e2ethin", iid, "manual", None)
+R = lambda **k: persist_result(iid, "e2ethin", ProviderResult(**k))
+R(provider="malwarebazaar", provider_name="MalwareBazaar", status=ResultStatus.NOT_FOUND, summary="Not in MalwareBazaar.")
+R(provider="virustotal", provider_name="VirusTotal", status=ResultStatus.NO_KEY, skip_reason="no_key", summary="No API key configured.")
+finish_lookup("e2ethin")
+ip = upsert_indicator(classify_one("104.16.1.1"))
+create_lookup("e2eweak", ip, "manual", None)
+R = lambda **k: persist_result(ip, "e2eweak", ProviderResult(**k))
+R(provider="virustotal", provider_name="VirusTotal", status=ResultStatus.OK, verdict=Verdict.MALICIOUS, summary="2 engines flag it",
+  facts=[Fact("Malicious engines", "2"), Fact("Suspicious engines", "0"), Fact("Harmless", "60"), Fact("Undetected", "28"), Fact("Last analysis", "2023-04-02")])
+R(provider="urlhaus", provider_name="URLhaus", status=ResultStatus.NOT_FOUND, summary="Not in URLhaus.")
+R(provider="geoasn", provider_name="Geo / ASN", status=ResultStatus.OK, verdict=Verdict.INFO, style="informational", tier="facts", facts=[Fact("Org", "Cloudflare, Inc.")])
+finish_lookup("e2eweak")
+'''
+
+
+def test_decision_card_weighs_evidence_and_coverage(page, server):
+    env = dict(os.environ, OSINT_DATA_DIR=server.data, PYTHONPATH=str(ROOT))
+    subprocess.run([sys.executable, "-c", SEED_THIN], env=env, cwd=ROOT, check=True)
+    page.goto(server.base + "/lookup/e2ethin")
+    page.wait_for_selector("#summary-panel h2:has-text('Not enough coverage')")
+    cov = " ".join(page.locator(".sum-note.cov").all_inner_texts())
+    assert "1 of 2 reputation and sandbox sources answered" in cov and "no API key: VirusTotal" in cov
+    assert "Thin coverage" in cov and "No sandbox has reported on this file" in cov
+    page.goto(server.base + "/lookup/e2eweak")
+    page.wait_for_selector(".ev-row:has-text('2/90 engines')")
+    text = page.inner_text("#summary-panel .front")
+    assert "last analysed" in text and "old" in text
+    assert "Sources disagree" in text and "no record in URLhaus" in text and "Every hit is weak or old" in text
+    assert "Shared hosting: Cloudflare, Inc." in text
+    assert not page.errors

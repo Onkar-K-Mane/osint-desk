@@ -555,6 +555,15 @@
       return { cls: "suspicious", title: "Investigate", why: "Suspicious hits only — not enough to block alone. Correlate with process, user, or mail telemetry." };
     }
     const answered = vis.filter((r) => r.skip_reason !== "link_only" && badgeKind(r) !== "link");
+    const judged = vis.filter((r) => r.evidence && r.evidence.kind !== "context" && ["clean", "notfound", "benign"].includes(badgeKind(r)));
+    const stillRunning = (results || []).some((r) => r.status === "queued");
+    if (answered.length && judged.length < 3 && !stillRunning) {
+      return {
+        cls: "info",
+        title: "Not enough coverage",
+        why: "No hits, but only " + judged.length + " reputation or sandbox source" + (judged.length === 1 ? "" : "s") + " answered. Silence here is not evidence of clean; see Coverage.",
+      };
+    }
     if (answered.length) {
       return { cls: "benign", title: "Likely benign", why: "No malicious or suspicious reputation hits. Confirm it is not dual-use (DNS, CDN, mail) before closing." };
     }
@@ -712,6 +721,49 @@
     if (vouch.length) parts.push("known legitimate per " + vouch.map(name).join(", "));
     return { text: parts.join("; ") + ".", allWeak: flagged.every(isWeakOrOld) };
   }
+  // Coverage: who actually answered for the focused indicator, and what is missing.
+  function coverage(results, type) {
+    const judging = results.filter((r) => r.evidence && r.evidence.kind !== "context" && r.skip_reason !== "link_only");
+    if (!judging.length) return null;
+    const name = (r) => r.provider_name || r.provider;
+    const out = { flagged: [], noRecord: [], vouched: [], errored: [], noKey: [], notRun: [], pending: [] };
+    judging.forEach((r) => {
+      const k = badgeKind(r);
+      if (r.status === "queued") out.pending.push(r);
+      else if (r.skip_reason === "no_key" || r.status === "no_key") out.noKey.push(r);
+      else if (k === "error" || k === "throttled") out.errored.push(r);
+      else if (r.status === "skipped") out.notRun.push(r);
+      else if (k === "malicious" || k === "suspicious") out.flagged.push(r);
+      else if (k === "benign") out.vouched.push(r);
+      else out.noRecord.push(r);
+    });
+    const answered = out.flagged.length + out.noRecord.length + out.vouched.length;
+    const lines = [];
+    let head = answered + " of " + judging.length + " reputation and sandbox sources answered";
+    const said = [];
+    if (out.flagged.length) said.push(out.flagged.length + " flagged");
+    if (out.noRecord.length) said.push(out.noRecord.length + " no record");
+    if (out.vouched.length) said.push(out.vouched.length + " known legitimate");
+    if (said.length) head += ": " + said.join(", ");
+    lines.push({ text: head + "." });
+    if (out.errored.length) lines.push({ text: "Errored or rate limited: " + out.errored.map(name).join(", ") + ".", cls: "muted" });
+    if (out.noKey.length) lines.push({ text: "Not run, no API key: " + out.noKey.map(name).join(", ") + ".", cls: "muted", link: { href: "/providers", text: "Add keys" } });
+    if (out.notRun.length) lines.push({ text: "Not run this time: " + out.notRun.map(name).join(", ") + " (run a full lookup to include them).", cls: "muted" });
+    if (!out.flagged.length && !out.pending.length && answered < 3) {
+      lines.push({ text: "⚠ Thin coverage: \"no detections\" from " + answered + " source" + (answered === 1 ? "" : "s") + " is weak evidence.", cls: "warn" });
+    }
+    // Sandbox gap: files and URLs are best judged by something that ran them.
+    if (type === "hash" || type === "url") {
+      const sandboxSeen = results.some((r) => r.evidence && r.evidence.kind === "sandbox" && r.status === "ok");
+      const scanned = type === "url" && results.some((r) => r.provider === "urlscan_search" && r.status === "ok" && !/^No prior/i.test(r.summary || ""));
+      if (!sandboxSeen && !scanned) {
+        const links = results.filter((r) => r.skip_reason === "link_only" && r.open_source_url && /any\.?run|urlscan|hybrid|joe|triage/i.test(r.provider + " " + r.provider_name));
+        lines.push({ text: type === "hash" ? "No sandbox has reported on this file." : "No sandbox or scan has seen this URL.", cls: "warn", links: links.slice(0, 3) });
+      }
+    }
+    return { lines, out };
+  }
+
   // Shared hosting: from ASN / owner facts that sources reported for an IP.
   function sharedHosting(results) {
     // A named provider (owner / org facts) is clearer than a usage type, so look for it first.
@@ -836,6 +888,20 @@
       const wrap = el("div", { class: "tags" });
       agreed.slice(0, 8).forEach((t) => wrap.appendChild(el("span", { class: "tag consensus", text: t })));
       front.appendChild(wrap);
+    }
+    const fi = focusIndicator();
+    const cov = coverage(focus, fi ? fi.type : "");
+    if (cov) {
+      front.appendChild(el("div", { class: "section-label", text: "Coverage" + multiFocusLabel() }));
+      cov.lines.forEach((l) => {
+        const p = el("p", { class: "sum-note cov" + (l.cls ? " " + l.cls : "") }, l.text);
+        if (l.link) p.appendChild(el("a", { href: l.link.href, class: "cov-link", text: " " + l.link.text + " →" }));
+        (l.links || []).forEach((r, i) => {
+          p.appendChild(document.createTextNode(i ? ", " : " Try "));
+          p.appendChild(el("a", { href: r.open_source_url, target: "_blank", rel: "noopener noreferrer", text: r.provider_name || r.provider }));
+        });
+        front.appendChild(p);
+      });
     }
     const kf = keyFacts(vis);
     if (kf.length) {
