@@ -2064,3 +2064,13 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .eml-iocs li { overflow-wrap: anywhere; }
 .eml-label { color: var(--fg-muted); }
 .linklike { background: none; border: 0; padding: 0; color: var(--fg); font: inherit; font-family: var(--font-mono); text-decoration: underline; cursor: pointer; }
+
+/* Age signals on the decision card */
+.sum-age { display: flex; flex-direction: column; gap: 4px; margin: var(--space-2) 0; }
+.sum-age-row { margin: 0; font-size: var(--text-sm); }
+.sum-age-row strong { font-weight: 600; }
+.sum-age-row.warn { color: var(--suspicious); }
+.sum-age-row.warn strong { font-weight: 700; }
+.sum-age-row .sum-src { color: var(--fg-muted); }
+.age-hint { display: block; font-family: var(--font-body); font-size: var(--text-2xs); color: var(--fg-muted); }
+.age-hint.warn { color: var(--suspicious); font-weight: 650; }

@@ -16,6 +16,7 @@ import re
 import uuid
 from typing import Any
 
+from osint.age import age_days
 from osint.db import active_analyst_verdict, get_conn, init_db
 from osint.defang import defang_url_scheme
 from osint.detect import extract_indicators
@@ -163,6 +164,7 @@ def batch_view(batch_id: str) -> dict[str, Any] | None:
             row = dict(r)
             row["style"] = names.get(row["provider"], ("", ""))[1]
             results[row["lookup_id"]].append(row)
+    registered = _registered_dates(c, ids)
     out_items = []
     done = 0
     for item in items:
@@ -193,6 +195,8 @@ def batch_view(batch_id: str) -> dict[str, Any] | None:
                 "verdict": verdict,
                 "prior_verdict": prior,
                 "malicious_count": len(by_outcome["malicious"]),
+                "registered": registered.get(lid),
+                "domain_age_days": age_days(registered.get(lid)) if registered.get(lid) else None,
                 "type": item["type"],
                 "value": defang_url_scheme(item["value"]),
                 "state": state,
@@ -218,14 +222,14 @@ def batch_csv(batch_id: str) -> str | None:
         return None
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["indicator", "type", "source", "outcome", "status", "verdict", "summary", "lookup_id", "analyst_verdict"])
+    w.writerow(["indicator", "type", "source", "outcome", "status", "verdict", "summary", "lookup_id", "analyst_verdict", "domain_registered"])
     for item in view["items"]:
         if not item["sources"]:
-            w.writerow([item["value"], item["type"], "", "", item["state"], "", "", item["lookup_id"], _analyst(item)])
+            w.writerow([item["value"], item["type"], "", "", item["state"], "", "", item["lookup_id"], _analyst(item), item.get("registered") or ""])
         for s in item["sources"]:
             if s["outcome"] is None:
                 continue  # link-only / skipped sources gave no answer
-            w.writerow([item["value"], item["type"], s["name"], s["outcome"], s["status"], s["verdict"] or "", _csv_safe(_defang_prose(s["summary"])), item["lookup_id"], _analyst(item)])
+            w.writerow([item["value"], item["type"], s["name"], s["outcome"], s["status"], s["verdict"] or "", _csv_safe(_defang_prose(s["summary"])), item["lookup_id"], _analyst(item), item.get("registered") or ""])
     return buf.getvalue()
 
 
@@ -242,6 +246,33 @@ def _defang_prose(text: str) -> str:
 def _csv_safe(text: str) -> str:
     """Provider text must not run as a formula when the CSV is opened in a spreadsheet."""
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def _registered_dates(c, ids: list[str]) -> dict[str, str]:
+    """RDAP registration date per batch lookup, from the lookup itself or its domain child
+    (a URL's host is looked up as a child)."""
+    owner: dict[str, str] = {lid: lid for lid in ids}
+    for chunk in _chunks(ids, 400):
+        marks = ",".join("?" * len(chunk))
+        for r in c.execute(f"SELECT id, parent_lookup_id FROM lookups WHERE parent_lookup_id IN ({marks})", chunk).fetchall():
+            owner[r["id"]] = r["parent_lookup_id"]
+    out: dict[str, str] = {}
+    all_ids = list(owner)
+    for chunk in _chunks(all_ids, 400):
+        marks = ",".join("?" * len(chunk))
+        for r in c.execute(
+            f"""SELECT lr.lookup_id, pr.facts_json FROM lookup_results lr JOIN provider_results pr ON pr.id = lr.result_id
+                WHERE pr.provider='rdap' AND pr.status='ok' AND lr.lookup_id IN ({marks})""",
+            chunk,
+        ).fetchall():
+            try:
+                facts = json.loads(r["facts_json"] or "[]")
+            except ValueError:
+                continue
+            labels = {str(f.get("label")): str(f.get("value")) for f in facts if isinstance(f, dict)}
+            if "Domain age" in labels and labels.get("Registered"):
+                out.setdefault(owner[r["lookup_id"]], labels["Registered"])
+    return out
 
 
 def _source_names() -> dict[str, tuple[str, str]]:
