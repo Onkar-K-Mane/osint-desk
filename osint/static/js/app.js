@@ -557,7 +557,9 @@
     const answered = vis.filter((r) => r.skip_reason !== "link_only" && badgeKind(r) !== "link");
     const judged = vis.filter((r) => r.evidence && r.evidence.kind !== "context" && ["clean", "notfound", "benign"].includes(badgeKind(r)));
     const stillRunning = (results || []).some((r) => r.status === "queued");
-    if (answered.length && judged.length < 3 && !stillRunning) {
+    // an allowlist (popularity, your lists) vouching for it explains a lightweight lookup
+    const vouched = vis.some((r) => badgeKind(r) === "benign");
+    if (answered.length && judged.length < 3 && !stillRunning && !vouched) {
       return {
         cls: "info",
         title: "Not enough coverage",
@@ -721,6 +723,21 @@
     if (vouch.length) parts.push("known legitimate per " + vouch.map(name).join(", "));
     return { text: parts.join("; ") + ".", allWeak: flagged.every(isWeakOrOld) };
   }
+  // "Is it ours?": the analyst's own lists (known_good card), then popularity as context.
+  function isItOurs(results) {
+    const kg = results.find((r) => r.provider === "known_good");
+    const fact = (r, label) => (((r && r.facts) || []).find((f) => f.label === label) || {}).value || "";
+    if (kg && kg.status === "ok") {
+      const list = fact(kg, "List") || "Known good";
+      const answer = list === "Ours" ? "Yes, ours" : list === "Approved app or vendor" ? "Expected: approved app or vendor" : "Known good for you";
+      const note = fact(kg, "Note");
+      return { cls: "yes", answer, detail: defang(fact(kg, "Entry")) + (fact(kg, "Kind") === "domain" ? " and its subdomains" : "") + (note ? " (" + note + ")" : ""), src: "your list" };
+    }
+    if (!kg) return null;
+    const pop = results.find((r) => r.provider === "popularity" && r.status === "ok" && badgeKind(r) === "benign");
+    return { cls: "no", answer: "Not on your lists", detail: pop ? "widely used site per " + (pop.provider_name || "Popularity") + ": " + (pop.summary || "") : "", src: "", add: true };
+  }
+
   // Coverage: who actually answered for the focused indicator, and what is missing.
   function coverage(results, type) {
     const judging = results.filter((r) => r.evidence && r.evidence.kind !== "context" && r.skip_reason !== "link_only");
@@ -749,7 +766,8 @@
     if (out.errored.length) lines.push({ text: "Errored or rate limited: " + out.errored.map(name).join(", ") + ".", cls: "muted" });
     if (out.noKey.length) lines.push({ text: "Not run, no API key: " + out.noKey.map(name).join(", ") + ".", cls: "muted", link: { href: "/providers", text: "Add keys" } });
     if (out.notRun.length) lines.push({ text: "Not run this time: " + out.notRun.map(name).join(", ") + " (run a full lookup to include them).", cls: "muted" });
-    if (!out.flagged.length && !out.pending.length && answered < 3) {
+    const vouched = results.some((r) => !hiddenCard(r) && badgeKind(r) === "benign");
+    if (!out.flagged.length && !out.pending.length && answered < 3 && !vouched) {
       lines.push({ text: "⚠ Thin coverage: \"no detections\" from " + answered + " source" + (answered === 1 ? "" : "s") + " is weak evidence.", cls: "warn" });
     }
     // Sandbox gap: files and URLs are best judged by something that ran them.
@@ -848,6 +866,14 @@
     front.appendChild(head);
     front.appendChild(el("h2", { text: stance.title }));
     front.appendChild(el("p", { class: "sum-why", text: stance.why }));
+    const ours = isItOurs(focusResults());
+    if (ours) {
+      const line = el("p", { class: "sum-ours ours-" + ours.cls }, el("span", { class: "k", text: "Is it ours" + multiFocusLabel() + "? " }), el("strong", { text: ours.answer }));
+      if (ours.detail) line.appendChild(document.createTextNode(" — " + ours.detail));
+      if (ours.src) line.appendChild(el("span", { class: "sum-src", text: " · " + ours.src }));
+      if (ours.add) line.appendChild(el("a", { href: "/maintain#known-good", class: "cov-link", text: " · Manage lists →" }));
+      front.appendChild(line);
+    }
     const ages = ageSignals(vis);
     if (ages.length) {
       const box = el("div", { class: "sum-age" });
@@ -2014,16 +2040,21 @@
     }
   }
 
+  const LIST_LABEL = { ours: "Ours", approved: "Approved app or vendor", trusted: "Known good" };
   async function markKnownGood() {
+    const pick = $("#mark-known-good");
+    const category = pick ? pick.value : "trusted";
+    if (pick) pick.value = "";
+    if (!category) return;
     const lu = (state.lookups || []).find((l) => l.lookup_id === state.focusLookup);
     if (!lu) return toast("Wait for the lookup to start");
-    const note = window.prompt("Add " + defang(lu.value) + " to your known-good list?" + (lu.type === "url" ? " (its host is added)" : "") + "\nOptional note:", "");
+    const note = window.prompt("List " + defang(lu.value) + " as " + LIST_LABEL[category] + "?" + (lu.type === "url" ? " (its host is added)" : "") + "\nOptional note:", "");
     if (note === null) return;
     try {
-      const d = await api("/api/known-good", { method: "POST", json: { value: lu.value, note: note } });
+      const d = await api("/api/known-good", { method: "POST", json: { value: lu.value, note: note, category: category } });
       if (d.errors && d.errors.length) return toast(d.errors[0].error);
       const e = d.added[0];
-      toast("Known good: " + defang(e.value) + (e.kind === "domain" ? " and its subdomains" : "") + ". Applies to new lookups.");
+      toast(LIST_LABEL[category] + ": " + defang(e.value) + (e.kind === "domain" ? " and its subdomains" : "") + ". Applies to new lookups.");
     } catch (err) {
       toast(err.message);
     }
@@ -2038,9 +2069,9 @@
       const body = $("#kg-rows");
       const q = ($("#kg-filter").value || "").toLowerCase();
       body.textContent = "";
-      const shown = entries.filter((e) => !q || (e.value + " " + e.note).toLowerCase().includes(q));
+      const shown = entries.filter((e) => !q || (e.value + " " + e.note + " " + LIST_LABEL[e.category || "trusted"]).toLowerCase().includes(q));
       if (!shown.length) {
-        body.appendChild(el("tr", {}, el("td", { colspan: "4", class: "bc-empty", text: entries.length ? "No match." : "Nothing yet." })));
+        body.appendChild(el("tr", {}, el("td", { colspan: "5", class: "bc-empty", text: entries.length ? "No match." : "Nothing yet." })));
         return;
       }
       shown.forEach((e) => {
@@ -2054,7 +2085,15 @@
           }
         });
         body.appendChild(
-          el("tr", {}, el("td", { class: "bv", text: defang(e.value) }), el("td", { text: e.kind === "domain" ? "domain + subdomains" : e.kind }), el("td", { text: e.note || "" }), el("td", {}, rm))
+          el(
+            "tr",
+            {},
+            el("td", { class: "bv", text: defang(e.value) }),
+            el("td", {}, el("span", { class: "list-chip list-" + (e.category || "trusted"), text: LIST_LABEL[e.category || "trusted"] })),
+            el("td", { text: e.kind === "domain" ? "domain + subdomains" : e.kind }),
+            el("td", { text: e.note || "" }),
+            el("td", {}, rm)
+          )
         );
       });
     };
@@ -2067,7 +2106,7 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-          body: JSON.stringify({ entries: text }),
+          body: JSON.stringify({ entries: text, category: $("#kg-category") ? $("#kg-category").value : "trusted" }),
         });
         const d = await res.json();
         if (d.entries) entries = d.entries;
@@ -2085,7 +2124,7 @@
 
   function initOrg() {
     initKnownGood();
-    $("#mark-known-good") && $("#mark-known-good").addEventListener("click", markKnownGood);
+    $("#mark-known-good") && $("#mark-known-good").addEventListener("change", markKnownGood);
     const input = $("#ind-tags");
     if (!input) return;
     input.addEventListener("keydown", (e) => {

@@ -2125,3 +2125,14 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .sum-note .cov-link { white-space: nowrap; }
 .card-face > .sum-note { margin: -4px 0 0; }
 .card-face > .section-label + .sum-note { margin-top: 0; }
+
+/* Is it ours? */
+.card-face > .sum-ours { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.sum-ours .k { color: var(--fg-muted); }
+.sum-ours.ours-yes strong { color: var(--benign); }
+.sum-ours .sum-src { color: var(--fg-muted); }
+.list-chip { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--text-2xs); font-weight: 600; box-shadow: 0 0 0 1px var(--border-strong); white-space: nowrap; }
+.list-chip.list-ours { color: var(--benign); }
+.list-chip.list-approved { color: var(--info); }
+.composer-actions > label.hint { display: inline-flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; white-space: nowrap; }
+.composer-actions > label.hint select { width: auto; }

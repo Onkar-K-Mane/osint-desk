@@ -134,7 +134,12 @@
           <div id="ind-org" class="ind-org hidden">
             <label class="field"><span>Tags</span><input type="text" id="ind-tags" placeholder="phishing, apt-29 — Enter to save" maxlength="600" autocomplete="off" spellcheck="false"></label>
             <div id="ind-cases" class="ind-cases" aria-live="polite"></div>
-            <button type="button" class="btn" id="mark-known-good" title="Add to your known-good list (Maintain)">Known good for us</button>
+            <select id="mark-known-good" class="btn" aria-label="Add this indicator to your lists (Maintain)">
+              <option value="">Add to your lists…</option>
+              <option value="ours">Ours</option>
+              <option value="approved">Approved app or vendor</option>
+              <option value="trusted">Known good</option>
+            </select>
             <select id="case-pick" class="btn" aria-label="Add this indicator to a case">
               <option value="">Add to case…</option>
             </select>
