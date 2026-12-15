@@ -303,11 +303,15 @@ def _suggest_digest(lookup_id: str) -> tuple[str, dict[str, Any], dict[str, str]
         if kind in ("malicious", "suspicious"):
             flagged.append(f"{name} ({kind})")
         try:
-            facts = json.loads(row["facts_json"] or "[]")[:5]
+            all_facts = json.loads(row["facts_json"] or "[]")
         except ValueError:
-            facts = []
+            all_facts = []
+        insight = next((f.get("value") for f in all_facts if isinstance(f, dict) and f.get("label") == "Code Insight"), "")
+        facts = [f for f in all_facts if isinstance(f, dict) and not str(f.get("label", "")).startswith("Code Insight")][:5]
         fact_text = "; ".join(f"{f.get('label')}: {f.get('value')}" for f in facts if isinstance(f, dict))
         lines.append(f"- {name}: {kind}. {str(row['summary'] or '')[:240]}" + (f" [{fact_text[:240]}]" if fact_text else ""))
+        if insight:
+            lines.append(f"  {name} Code Insight (third-party AI summary of the code): {str(insight)[:700]}")
     if len(lines) == 1:
         raise AIError("No source has answered yet.", status=409)
     return "\n".join(lines)[: _budget_chars()], ind, names, flagged
@@ -340,7 +344,22 @@ def _parse_suggestion(text: str, names: dict[str, str]) -> dict[str, Any]:
             dropped += 1
     if not reasons and call != "undecided":
         call, confidence = "undecided", "low"  # an unattributed call is not shown as one
-    return {"call": call, "confidence": confidence, "reasons": reasons[:5], "dropped": dropped, "next_step": str(data.get("next_step") or "").strip()[:200]}
+    return {
+        "call": call,
+        "confidence": confidence,
+        "reasons": reasons[:5],
+        "dropped": dropped,
+        "next_step": str(data.get("next_step") or "").strip()[:200],
+        "insight": _clean_insight(data.get("insight")),
+    }
+
+
+def _clean_insight(raw: Any) -> str:
+    """Untrusted prose: one paragraph, capped, hosts and URLs defanged (hard rule 11)."""
+    from osint.batch import _defang_prose
+
+    text = " ".join(str(raw or "").split())[:700]
+    return _defang_prose(text) if text else ""
 
 
 async def suggest_triage(lookup_id: str, force: bool = False) -> dict[str, Any]:
@@ -359,8 +378,9 @@ async def suggest_triage(lookup_id: str, force: bool = False) -> dict[str, Any]:
                     "Every reason must name one of the listed sources and say what that source reported. "
                     "Do not merge sources into a score. Reply with JSON only: "
                     '{"call": "escalated|monitoring|benign|false_positive|undecided", "confidence": "low|medium|high", '
-                    '"reasons": [{"source": "<source name as listed>", "says": "<what it reported>"}], "next_step": "<one short step>"}. '
-                    "Use undecided when the sources are thin or disagree."
+                    '"reasons": [{"source": "<source name as listed>", "says": "<what it reported>"}], "next_step": "<one short step>", '
+                    '"insight": "<2 or 3 plain sentences for the analyst: what this indicator is and what the named sources show>"}. '
+                    "Use undecided when the sources are thin or disagree. The insight names its sources and gives no verdict."
                 ),
             },
             {"role": "user", "content": digest},
