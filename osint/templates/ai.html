@@ -65,9 +65,9 @@
       <p class="tos">Sent with every Explain request. It is not used for IOC extraction.</p>
     </section>
     <section class="form-section" aria-labelledby="ai-sug-h">
-      <h2 id="ai-sug-h">Triage suggestion</h2>
-      <label class="chk"><input type="checkbox" id="ai-suggest" {{ 'checked' if ai.triage_suggest else '' }}> After each lookup, ask the AI to suggest a call</label>
-      <p class="tos">Off by default. The suggestion appears under <strong>Your call</strong>, labelled as AI, and is never applied: you still press E, F, B or M. Only each source's outcome, summary and a few facts are sent (no raw bodies). A reason that doesn't name a source from the lookup is dropped. If the AI leans benign while a source flagged the indicator, that source is shown as a conflict. Each suggestion is one request to your AI provider.</p>
+      <h2 id="ai-sug-h">Insight and triage suggestion</h2>
+      <label class="chk"><input type="checkbox" id="ai-suggest" {{ 'checked' if ai.triage_suggest else '' }}> After each lookup, ask the AI for an insight and a suggested call</label>
+      <p class="tos">Off by default. One request gives a short <strong>insight</strong> on the decision card (what the indicator is and what the sources show, like VirusTotal Code Insight) and a suggestion that appears under <strong>Your call</strong>, labelled as AI, and is never applied: you still press E, F, B or M. Only each source's outcome, summary and a few facts are sent (no raw bodies). A reason that doesn't name a source from the lookup is dropped. If the AI leans benign while a source flagged the indicator, that source is shown as a conflict. Each suggestion is one request to your AI provider.</p>
     </section>
     <div class="form-foot">
       <button class="btn btn-primary" type="submit">Save settings</button>

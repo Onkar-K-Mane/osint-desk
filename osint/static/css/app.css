@@ -2136,3 +2136,14 @@ dialog.dlg::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
 .list-chip.list-approved { color: var(--info); }
 .composer-actions > label.hint { display: inline-flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; white-space: nowrap; }
 .composer-actions > label.hint select { width: auto; }
+
+/* Insight on the decision card */
+.card-face > .insight { margin: 0; }
+.insight p { margin: 0; }
+.insight .insight-head { font-size: var(--text-xs); }
+.insight .insight-by { font-weight: 650; color: var(--fg); }
+.insight .insight-text { font-size: var(--text-sm); line-height: 1.5; max-width: 80ch; overflow-wrap: anywhere; text-wrap: pretty; }
+.insight .insight-text.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.insight.vt { padding-left: var(--space-3); box-shadow: inset 2px 0 0 var(--border-strong); }
+.insight.ai { padding-left: var(--space-3); box-shadow: inset 2px 0 0 color-mix(in oklab, var(--accent, var(--info)) 60%, transparent); }
+.insight .btn { align-self: flex-start; margin-top: 4px; }
