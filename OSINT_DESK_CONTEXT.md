@@ -42,6 +42,13 @@ headers on all `/api/` writes; not for the public internet without access contro
 - `OSINT_STRICT_HOSTS` defaults to on: Host/Origin must be localhost (`127.0.0.1`,
   `[::1]`, `*.localhost`) or a known preview suffix (`RELAXED_SUFFIXES` in `security.py`).
   `run.py`, `startup.sh` and the Colab notebook set it to `0` for proxy Host headers.
+- Colab quick start: `osint/colab.py` (`quick_start`, `start_desk`, `start_tunnel`,
+  `stop_tunnel`), called by the notebook's first code cell. Order: load Colab Secrets into
+  `secrets.env`, ensure a passphrase (when tunneling), start/reuse the desk in a thread, then
+  verify via `GET /api/access` (401 = enforced) that the desk on that port enforces it before
+  starting `cloudflared tunnel --url` (detached session; state in `/tmp/osint-desk-tunnel.json`
+  for reuse). It waits for cloudflared's "Registered tunnel connection" before probing the
+  URL, because an early NXDOMAIN can be cached by the local resolver.
 - Colab reserves port 8080 for its own server. The notebook's start cell scans from 8000
   (or `OSINT_PORT`), checks ports on `0.0.0.0` (the address it binds), reuses a running desk
   only if `/healthz` names OSINT Desk, and raises the uvicorn error if startup fails.
@@ -100,6 +107,8 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Colab one-cell quick start (`osint/colab.py`, notebook "Quick start" cell): desk + protected
+  Cloudflare quick tunnel; the step-by-step start cell now reuses `osint.colab.start_desk`.
 - Optional access passphrase (`osint/access.py`, `/login`, `/logout`, `/api/access`, Maintain card,
   exposure warning, extension `X-Access-Key` setting). `run.py` now sets `OSINT_STRICT_HOSTS=0`
   before importing `osint.config` (it was read too late, so Colab got "invalid host").

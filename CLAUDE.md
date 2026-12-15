@@ -42,6 +42,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
 - `osint/verdict.py` score to verdict
 - `osint/ai.py` chat, extract, assess, ticket, explain
 - `osint/db.py` schema, FTS, verdicts, raw bodies
+- `osint/access.py` optional access passphrase; `osint/colab.py` Colab quick start + tunnel
 - `osint/summary.py` server-side summary
 - `osint/static/js/app.js`, `osint/static/css/app.css`, `osint/templates/`
 - `tests/` detect, policy, summary, verdict, security, hunt

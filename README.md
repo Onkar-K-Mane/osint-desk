@@ -15,6 +15,15 @@ pytest -q
 pip install -r requirements-dev.txt && python3 -m playwright install chromium
 ```
 
+**Colab, one cell:** open `notebooks/OSINT_Desk_Colab.ipynb` and run **Quick start**. It
+clones or updates the repo, installs requirements, optionally keeps data in Google Drive,
+starts the desk, and (with `OPEN_TUNNEL = True`) opens a Cloudflare quick tunnel for the
+browser extension. It never opens a tunnel unless the desk enforces an access passphrase:
+it takes `OSINT_ACCESS_KEY` from Colab Secrets or asks for one. API keys saved in Colab
+Secrets are copied into `secrets.env`. Re-running reuses the desk and tunnel; the public
+link changes after a runtime restart. Stop the tunnel with
+`from osint.colab import stop_tunnel; stop_tunnel()`.
+
 Colab / preview: `python3 run.py` or `bash startup.sh` bind `0.0.0.0:8080`.
 In Colab, port 8080 is taken by Colab's own server: the notebook picks the first free
 port from 8000; with `run.py` set it yourself, e.g. `OSINT_PORT=8000 python3 run.py`.
