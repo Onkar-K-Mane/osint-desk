@@ -427,6 +427,17 @@
     style: informational
   tos_note: "Tor Project bulk exit list, downloaded hourly and checked locally: the IP is never sent. Context only, not a verdict."
 
+- id: known_good
+  name: Your known-good list
+  types: [ip, domain, url, hash, email]
+  mode: local
+  auto_query: true
+  tier: facts
+  ttl: { default: 168h, not_found: 168h }
+  verdict:
+    style: allowlist
+  tos_note: "Your organisation's own domains, IP ranges, vendors and hashes (Maintain page). Checked locally; a hit means you marked it known good, not a source's verdict."
+
 - id: popularity
   name: Popularity allowlist
   types: [domain]

@@ -96,6 +96,7 @@ def _load_all() -> None:
         greynoise,
         hashlookup,
         hunter,
+        known_good,
         hybrid_analysis,
         internetdb,
         ipqualityscore,

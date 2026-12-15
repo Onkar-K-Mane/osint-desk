@@ -378,7 +378,7 @@ async def run_lookup(
                     provider_name=spec.name,
                     status=ResultStatus.SKIPPED,
                     skip_reason="lightweight",
-                    summary="Skipped: allowlisted target (lightweight). Run a full lookup to query this source.",
+                    summary=f"Skipped: lightweight lookup ({policy.reason or 'allowlisted target'}). Run a full lookup to query this source.",
                     open_source_url=deeplink_for(spec, ind),
                 )
                 persist_result(indicator_id, lookup_id, res)

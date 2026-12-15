@@ -80,6 +80,8 @@ def outcome(row: dict[str, Any]) -> str | None:
         return "error"
     if skip == "link_only" or status in ("queued", "no_key", "skipped"):
         return None
+    if row.get("provider") == "known_good" and status == "not_found":
+        return None  # not being on your own list says nothing
     if status == "not_found":
         return "clean"
 

@@ -20,7 +20,7 @@ def seen_before(indicator_id: int, before: str | None = None) -> dict[str, Any]:
     from osint.cases import cases_for_indicator, get_tags
 
     c = get_conn()
-    ind = c.execute("SELECT first_seen, last_seen, lookup_count FROM indicators WHERE id=?", (indicator_id,)).fetchone()
+    ind = c.execute("SELECT type, value, first_seen, last_seen, lookup_count FROM indicators WHERE id=?", (indicator_id,)).fetchone()
     if not ind:
         return {}
     if before:
@@ -42,13 +42,15 @@ def seen_before(indicator_id: int, before: str | None = None) -> dict[str, Any]:
         ).fetchone()[0]
     cases = cases_for_indicator(indicator_id)
     tags = get_tags("indicator", indicator_id)
+    known = _known_good(ind["value"])
     return {
+        "known_good": known,
         "first_seen": ind["first_seen"],
         "earlier_lookups": int(earlier_lookups),
         "prior_verdict": dict(prior) if prior else None,
         "cases": cases,
         "tags": tags,
-        "new": not prior and not earlier_lookups and not cases and not tags,
+        "new": not prior and not earlier_lookups and not cases and not tags and not known,
     }
 
 
@@ -80,3 +82,14 @@ def bulk_verdict(indicator_ids: list[int], verdict: str, note: str = "") -> int:
         if iid in known:
             add_analyst_verdict(iid, verdict, note[:2000])
     return len(known)
+
+
+def _known_good(value: str) -> dict[str, Any] | None:
+    from osint import known_good
+    from osint.detect import classify_one
+
+    try:
+        ind = classify_one(value)
+    except ValueError:
+        return None
+    return known_good.match(ind) if ind else None
