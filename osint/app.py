@@ -83,6 +83,10 @@ def defang_text(value: object) -> str:
 templates.env.filters["defang"] = defang_text
 
 
+def _truthy(value: Any) -> bool:
+    return str(value).strip().lower() in {"1", "true", "on", "yes"}
+
+
 def watch_mod():
     from osint import watch
 
@@ -128,6 +132,7 @@ def create_app() -> FastAPI:
             "keys_have": have,
             "keys_need": keyed,
             "ai_label": label,
+            "ai_suggest": ai_settings().get("triage_suggest") == "1",
             "rail_collapsed": request.cookies.get("osint_rail") == "collapsed",
             "access_on": access.enabled(),
             "watch_unseen": _watch_unseen(),
@@ -883,6 +888,8 @@ def create_app() -> FastAPI:
                 "system_prompt": prompt.strip(),
                 "temperature": max(0.0, min(temperature, 2.0)),
                 "max_tokens": max(64, min(max_tokens, 16000)),
+                # Opt-in only: an AI suggested call is shown after each lookup, never applied.
+                "triage_suggest": _truthy(body.get("triage_suggest")) if "triage_suggest" in body else bool(current.get("triage_suggest")),
             }
         )
         if "api_key" in body and str(body.get("api_key") or "").strip():
@@ -921,6 +928,15 @@ def create_app() -> FastAPI:
         except ai_mod.AIError as exc:
             return JSONResponse({"error": str(exc), "ai": ai_mod.backend_label()}, status_code=exc.status)
         return JSONResponse({"text": text, "ai": ai_mod.backend_label()})
+
+    @app.post("/api/ai/suggest")
+    async def api_ai_suggest(request: Request) -> JSONResponse:
+        body = await _json_or_form(request)
+        try:
+            out = await ai_mod.suggest_triage(str(body.get("lookup_id") or ""), force=bool(body.get("force")))
+        except ai_mod.AIError as exc:
+            return JSONResponse({"error": str(exc), "ai": ai_mod.backend_label()}, status_code=exc.status)
+        return JSONResponse({"suggestion": out, "ai": ai_mod.backend_label()})
 
     @app.post("/api/ai/ticket")
     async def api_ai_ticket(request: Request) -> JSONResponse:

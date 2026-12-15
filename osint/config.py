@@ -225,6 +225,7 @@ def ai_settings() -> dict[str, str | None]:
         "system_prompt": prompt,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "triage_suggest": "1" if prefs.get("triage_suggest") else "0",
     }
 
 
@@ -245,6 +246,7 @@ def public_ai_settings() -> dict:
         "system_prompt": s["system_prompt"],
         "temperature": s["temperature"],
         "max_tokens": s["max_tokens"],
+        "triage_suggest": s.get("triage_suggest") == "1",
         "default_prompt": DEFAULT_EXPLAIN_PROMPT,
         "providers": [
             {
