@@ -103,8 +103,18 @@ are blocked with a policy card and no external request.
 
 - Defanged input is accepted; display and copy are defanged.
 - IPv6 is **not** extracted from free text; a lone pasted IPv6 can still be looked up.
-- Optional AI (any OpenAI-compatible endpoint) explains data; its output is untrusted and
-  AI-extracted IOCs count only after `classify_one` accepts them.
+- Optional AI explains data. On the **AI** page pick one provider: Local (Ollama), OpenAI
+  (ChatGPT), Google Gemini, xAI Grok, Anthropic Claude, DeepSeek, or any OpenAI-compatible
+  server. Each has its own key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`,
+  `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`; `AI_API_KEY` for local/custom) in `secrets.env`, and
+  hosted providers use their fixed endpoint, so a key only goes to its own service.
+  **Load models** asks the provider which models your key can use. Claude goes through the
+  official `anthropic` SDK (default `claude-opus-5-5`, adaptive thinking at medium effort, no
+  temperature; Anthropic's server-side refusal fallback is on for models that support it, and
+  the reply then names the model that answered). Only the chosen provider is ever called; an
+  error is shown, never silently retried elsewhere. Explain sends that source's raw data to the
+  chosen provider. AI output is untrusted and AI-extracted IOCs count only after
+  `classify_one` accepts them.
 - Security: CSRF on every `/api/` POST/PUT/DELETE, nosniff, `X-Frame-Options: SAMEORIGIN`,
   `no-referrer`, and a self-only CSP (`script-src 'self'`, no third-party scripts).
 

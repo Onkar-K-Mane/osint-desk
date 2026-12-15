@@ -19,7 +19,7 @@ step, no frontend framework, no accounts, no Redis.
 | Fan-out | `osint/orchestrator.py`, `registry.py`, `bus.py`, `rate_limit.py`, `ttl.py` |
 | Verdicts | `osint/verdict.py` (per-source score to verdict), `summary.py` (decision card) |
 | Providers | `osint/providers/<id>.py` + `sources.yaml` |
-| AI | `osint/ai.py` (chat, extract, assess, ticket, explain) |
+| AI | `osint/ai.py` (chat, extract, assess, ticket, explain), `osint/ai_providers.py` (presets, OpenAI-compatible httpx client, Claude via the `anthropic` SDK) |
 | Storage | `osint/db.py`; secrets in `secrets.env` |
 | Security | `osint/security.py` (Host/Origin checks, CSRF, headers, CSP), `osint/access.py` (optional access passphrase) |
 | Browser extension | `extension/` (MV3 thin client of the desk API: popup, context menus, omnibox; see `extension/README.md`) |
@@ -112,6 +112,15 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- AI providers: presets for Local/Ollama, OpenAI, Gemini (OpenAI-compatible endpoint), Grok,
+  Claude (official `anthropic` SDK, Messages API), DeepSeek and custom. `ai.json` stores
+  `provider`; keys are per provider (`ai_providers.KEY_ENVS`); hosted presets ignore a stored
+  base URL. OpenAI-compatible requests adapt once to reasoning-model errors (`max_tokens` →
+  `max_completion_tokens`, drop `temperature`), same provider and model. Cloud presets raise
+  the output budget to `min_output_tokens` (reasoning). Claude: `max_tokens` ≥ 16000, effort
+  medium on Claude 5 models, never `temperature`, server-side refusal fallback (`fallbacks:
+  "default"`) on models that support it with the answering model named in the reply, refusals
+  reported as errors. `GET /api/ai/models` lists a provider's models.
 - New sources: SANS ISC, Pulsedive (optional key, keyless calls spaced 1.1 s), Feodo Tracker
   (online C2 = malicious, offline = suspicious), ET compromised, CINS Army, Tor exit list.
   Fixed `get_provider` skipping `_load_all` when one provider module had been imported directly.
