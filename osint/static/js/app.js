@@ -1855,6 +1855,28 @@
         out.textContent = e.message;
       }
     }
+    const accessForm = $("#access-form");
+    accessForm &&
+      accessForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api("/api/access", { method: "PUT", json: { passphrase: $("#access-pass").value } });
+          toast("Access passphrase saved. This browser stays signed in.");
+          location.reload();
+        } catch (err) {
+          out.textContent = "Passphrase not saved: " + err.message;
+        }
+      });
+    $("#access-off") &&
+      $("#access-off").addEventListener("click", async () => {
+        if (!confirm("Turn off the access passphrase? Anyone who can reach this desk will be able to use it.")) return;
+        try {
+          await api("/api/access", { method: "DELETE" });
+          location.reload();
+        } catch (err) {
+          out.textContent = "Could not turn it off: " + err.message;
+        }
+      });
     $("#m-integrity") && $("#m-integrity").addEventListener("click", () => run("/api/maintain/integrity"));
     $("#m-reindex") && $("#m-reindex").addEventListener("click", () => run("/api/maintain/reindex"));
     $("#m-snap") && $("#m-snap").addEventListener("click", () => run("/api/maintain/snapshot"));

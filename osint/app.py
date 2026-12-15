@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 from pathlib import Path
 from typing import Any
@@ -44,7 +45,8 @@ from osint.orchestrator import start_lookups, deeplink_for, compute_rollup, http
 from osint.bus import BUS
 from osint.rate_limit import RateLimiter
 from osint.registry import get_registry
-from osint.security import SecurityHeadersMiddleware, csrf_token
+from osint.security import SecurityHeadersMiddleware, csrf_token, host_is_local
+from osint import access
 from osint.summary import render_summary
 from osint import ai as ai_mod
 
@@ -106,6 +108,8 @@ def create_app() -> FastAPI:
             "keys_need": keyed,
             "ai_label": label,
             "rail_collapsed": request.cookies.get("osint_rail") == "collapsed",
+            "access_on": access.enabled(),
+            "exposed": not access.enabled() and not host_is_local(request.headers.get("host", "")),
             **extra,
         }
 
@@ -702,6 +706,90 @@ def create_app() -> FastAPI:
         if fmt == "csv":
             return PlainTextResponse(body, media_type="text/csv; charset=utf-8")
         return PlainTextResponse(body, media_type="application/json; charset=utf-8")
+
+    # ---- Optional access passphrase (osint.access; design decision for hard rule 13) ----
+
+    def _grant(response: Response, request: Request) -> None:
+        response.set_cookie(
+            access.COOKIE_NAME,
+            access.cookie_value(),
+            max_age=access.COOKIE_MAX_AGE,
+            httponly=True,
+            samesite="lax",
+            secure=access.is_secure(request),
+            path="/",
+        )
+
+    @app.get("/login", response_class=HTMLResponse)
+    async def login_page(request: Request, next: str = "/") -> Response:
+        target = access.safe_next(next)
+        if access.request_status(request) in ("open", "ok"):
+            return RedirectResponse(target, status_code=303)
+        return templates.TemplateResponse(
+            request, "login.html", {"request": request, "app_name": APP_NAME, "csrf": csrf_token(request), "next": target, "error": ""}
+        )
+
+    @app.post("/login")
+    async def login_submit(request: Request) -> Response:
+        data = await _json_or_form(request)
+        target = access.safe_next(data.get("next"))
+        if not access.enabled():
+            return RedirectResponse(target, status_code=303)
+        who = access.client_id(request)
+
+        def again(msg: str, code: int) -> Response:
+            return templates.TemplateResponse(
+                request,
+                "login.html",
+                {"request": request, "app_name": APP_NAME, "csrf": csrf_token(request), "next": target, "error": msg},
+                status_code=code,
+            )
+
+        if access.LIMITER.blocked(who):
+            return again("Too many wrong passphrases. Wait a few minutes and try again.", 429)
+        if not hmac.compare_digest(str(data.get("csrf") or ""), csrf_token(request)):
+            return again("This form expired. Enter the passphrase again.", 403)
+        if not access.passphrase_ok(str(data.get("passphrase") or "")):
+            access.LIMITER.fail(who)
+            await asyncio.sleep(0.5)
+            return again("Wrong passphrase.", 401)
+        access.LIMITER.reset(who)
+        response = RedirectResponse(target, status_code=303)
+        _grant(response, request)
+        return response
+
+    @app.post("/logout")
+    async def logout(request: Request) -> Response:
+        data = await _json_or_form(request)
+        if not hmac.compare_digest(str(data.get("csrf") or ""), csrf_token(request)):
+            return JSONResponse({"error": "csrf"}, status_code=403)
+        response = RedirectResponse("/login" if access.enabled() else "/", status_code=303)
+        response.delete_cookie(access.COOKIE_NAME, path="/")
+        return response
+
+    @app.get("/api/access")
+    async def api_access_status(request: Request) -> JSONResponse:
+        return JSONResponse({"enabled": access.enabled(), "min_length": access.MIN_LENGTH})
+
+    @app.put("/api/access")
+    async def api_access_set(request: Request) -> JSONResponse:
+        data = await _json_or_form(request)
+        value = str(data.get("passphrase") or "").strip()
+        if len(value) < access.MIN_LENGTH:
+            return JSONResponse({"error": f"use at least {access.MIN_LENGTH} characters"}, status_code=400)
+        if any(c in value for c in "\r\n\x00"):
+            return JSONResponse({"error": "the passphrase cannot contain line breaks"}, status_code=400)
+        write_secret(access.ACCESS_ENV, value)
+        response = JSONResponse({"enabled": True})
+        _grant(response, request)  # keep this browser signed in
+        return response
+
+    @app.delete("/api/access")
+    async def api_access_clear(request: Request) -> JSONResponse:
+        write_secret(access.ACCESS_ENV, "")
+        response = JSONResponse({"enabled": False})
+        response.delete_cookie(access.COOKIE_NAME, path="/")
+        return response
 
     @app.get("/healthz")
     async def healthz() -> JSONResponse:

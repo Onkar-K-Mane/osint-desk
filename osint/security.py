@@ -1,15 +1,16 @@
-"""Host/Origin checks and per-session CSRF for a local unauthenticated app."""
+"""Host/Origin checks, per-session CSRF and the optional access passphrase."""
 
 from __future__ import annotations
 
 import hmac
 import secrets
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
+from osint import access
 from osint.config import ALLOW_EXTENSIONS, STRICT_HOSTS, session_secret
 
 SAFE_HOSTS = {
@@ -39,6 +40,11 @@ def _hostname(host: str) -> str:
         end = host.find("]")
         return host[: end + 1] if end != -1 else host
     return host.split(":")[0]
+
+
+def host_is_local(host: str) -> bool:
+    name = _hostname(host)
+    return name in SAFE_HOSTS or name.endswith(".localhost")
 
 
 def host_allowed(host: str) -> bool:
@@ -91,36 +97,11 @@ def csrf_token(request: Request) -> str:
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        host = request.headers.get("host", "")
-        if not host_allowed(host):
-            return JSONResponse({"error": "invalid host"}, status_code=421)
-        ensure_session(request)
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            if not origin_ok(request):
-                return JSONResponse({"error": "invalid origin"}, status_code=403)
-            if request.url.path.startswith("/api/"):
-                token = request.headers.get("x-csrf-token") or request.cookies.get("csrf_token")
-                session = request.cookies.get("session") or getattr(request.state, "session", "")
-                expected = _csrf_from_session(session) if session else ""
-                if not session or not token or not hmac.compare_digest(str(token), expected):
-                    return JSONResponse({"error": "csrf"}, status_code=403)
-        response: Response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "SAMEORIGIN"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "script-src 'self'; "
-            "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; "
-            "font-src 'self'; "
-            "connect-src 'self'; "
-            "frame-ancestors 'self'; "
-            "base-uri 'self'; "
-            "form-action 'self'"
-        )
+        early = self._gate(request)
+        response: Response = early if early is not None else await call_next(request)
+        _security_headers(response)
         session = request.cookies.get("session") or getattr(request.state, "session", None)
-        if session and (getattr(request.state, "new_session", False) or "csrf_token" not in request.cookies):
+        if early is None and session and (getattr(request.state, "new_session", False) or "csrf_token" not in request.cookies):
             if getattr(request.state, "new_session", False):
                 response.set_cookie("session", session, httponly=True, samesite="lax", path="/")
             response.set_cookie(
@@ -131,3 +112,66 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 path="/",
             )
         return response
+
+    @staticmethod
+    def _gate(request: Request) -> Response | None:
+        """Host, access passphrase, Origin and CSRF checks. Returns a refusal or None."""
+        host = request.headers.get("host", "")
+        if not host_allowed(host):
+            return JSONResponse({"error": "invalid host"}, status_code=421)
+        refused = _access_gate(request)
+        if refused is not None:
+            return refused
+        ensure_session(request)
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            if not origin_ok(request):
+                return JSONResponse({"error": "invalid origin"}, status_code=403)
+            if request.url.path.startswith("/api/"):
+                token = request.headers.get("x-csrf-token") or request.cookies.get("csrf_token")
+                session = request.cookies.get("session") or getattr(request.state, "session", "")
+                expected = _csrf_from_session(session) if session else ""
+                if not session or not token or not hmac.compare_digest(str(token), expected):
+                    return JSONResponse({"error": "csrf"}, status_code=403)
+        return None
+
+
+def _access_gate(request: Request) -> Response | None:
+    """Optional passphrase (see osint.access). No-op unless OSINT_ACCESS_KEY is set."""
+    path = request.url.path
+    if access.is_open_path(path):
+        return None
+    status = access.request_status(request)
+    if status == "open":
+        return None
+    who = access.client_id(request)
+    # A passphrase sent in the header is a guess like any other: refuse it once the client
+    # is over the limit, even if it is right. A valid sign-in cookie is not a guess.
+    guessing = access.HEADER_NAME in request.headers
+    if (guessing or status != "ok") and access.LIMITER.blocked(who):
+        return JSONResponse({"error": "too many wrong passphrases, try again later"}, status_code=429)
+    if status == "ok":
+        return None
+    if status == "bad":
+        access.LIMITER.fail(who)
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "") and not path.startswith("/api/")
+    if wants_page:
+        target = path + (("?" + request.url.query) if request.url.query else "")
+        return RedirectResponse("/login?" + urlencode({"next": target}), status_code=303)
+    return JSONResponse({"error": "access passphrase required"}, status_code=401, headers={"Cache-Control": "no-store"})
+
+
+def _security_headers(response: Response) -> None:
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "font-src 'self'; "
+        "connect-src 'self'; "
+        "frame-ancestors 'self'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )

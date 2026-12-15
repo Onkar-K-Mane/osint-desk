@@ -8,7 +8,7 @@
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/static/js/boot.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css?v=12">
+  <link rel="stylesheet" href="/static/css/app.css?v=13">
 </head>
 <body {% block bodyattr %}{% endblock %} class="{{ 'rail-collapsed' if rail_collapsed else '' }}">
   <a class="skip" href="#main">Skip to content</a>
@@ -94,10 +94,17 @@
           </button>
         </div>
       </div>
+      {% if exposed %}
+      <div class="access-warn" role="note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17v.1"/></svg>
+        <span><strong>Warning:</strong> this desk is open at <code>{{ request.headers.get('host', '') }}</code> with no passphrase. Anyone with the address can use it and your API keys.</span>
+        <a class="btn" href="/maintain#access">Set a passphrase</a>
+      </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
-  <script src="/static/js/app.js?v=12"></script>
+  <script src="/static/js/app.js?v=13"></script>
   <script src="/static/js/ux.js?v=12" defer></script>
   {% block scripts %}{% endblock %}
 </body>

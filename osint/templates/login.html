@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sign in — {{ app_name }}</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/static/js/boot.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css?v=13">
+</head>
+<body class="login-body">
+  <main class="login-wrap" id="main">
+    <form class="card login-card" method="post" action="/login" aria-labelledby="login-h">
+      <div class="login-head">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div>
+          <h1 id="login-h">{{ app_name }}</h1>
+          <p class="tos">This desk is protected by an access passphrase.</p>
+        </div>
+      </div>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label class="field">
+        <span>Passphrase</span>
+        <input type="password" name="passphrase" autocomplete="current-password" required autofocus aria-describedby="login-err">
+      </label>
+      <p id="login-err" class="login-err" role="alert">{% if error %}<span aria-hidden="true">✕ </span>{{ error }}{% endif %}</p>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p class="tos">You stay signed in on this browser for 14 days. Set or remove the passphrase on the Maintain page.</p>
+    </form>
+  </main>
+</body>
+</html>
