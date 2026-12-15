@@ -448,6 +448,8 @@ def row_to_result(row: sqlite3.Row, provider_name: str) -> ProviderResult:
         summary=row["summary"] or "",
         facts=facts,
         tags=json.loads(row["tags_json"] or "[]"),
+        first_seen=_parse_iso(row["first_seen"]) if "first_seen" in row.keys() and row["first_seen"] else None,
+        last_seen=_parse_iso(row["last_seen"]) if "last_seen" in row.keys() and row["last_seen"] else None,
         related=related,
         open_source_url=row["open_source_url"],
         queried_at=_parse_iso(row["queried_at"]),

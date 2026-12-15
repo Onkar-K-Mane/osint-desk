@@ -45,7 +45,7 @@ Cache is ~60 min per source (overridable in `sources.yaml`).
   (OpenAI, Gemini, Grok, DeepSeek, local via OpenAI-compatible httpx; Claude via `anthropic` SDK)
 - `osint/db.py` schema, FTS, verdicts, raw bodies; `osint/keyvault.py` encrypted key backup
 - `osint/access.py` optional access passphrase; `osint/colab.py` Colab quick start + tunnel
-- `osint/summary.py` server-side summary
+- `osint/summary.py` server-side summary; `osint/evidence.py` per-source evidence kind, recency, strength
 - `osint/exports.py` ticket text (defanged), MISP event JSON and block lists (live values, download only)
 - `osint/watch.py` re-checks open-case indicators and records per-source changes; `osint/age.py`
   domain / certificate age from RDAP and crt.sh

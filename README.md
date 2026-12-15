@@ -89,6 +89,20 @@ API keys live in `<data dir>/secrets.env` (never in SQLite or `sources.yaml`).
   malicious or undecided first, select rows (`X` or checkboxes) to set a verdict or add them to
   a case in one go, and the same `J`/`K`/`E`/`F`/`B`/`M` keys with auto-advance.
 
+### Evidence weight on the decision card
+
+Each hit under **Why** shows how much it is worth, in that source's own terms:
+- **strength**, e.g. "2/90 engines · weak" or "confidence 25% · weak"
+- **evidence kind**: multi-engine scan, curated blocklist, community reports, sensor network,
+  reputation score or sandbox run (`evidence:` in `sources.yaml`)
+- **recency**, e.g. "last analysed 3 years ago · old" (old means over a year) or "on the current list"
+
+Below that, **Weigh** spells out a disagreement for the focused indicator, for example "Flagged by
+VirusTotal (malicious, 2/90 engines, weak or old); no record in URLhaus, ThreatFox". It adds
+"⚠ Every hit is weak or old" when that's true. It also flags **shared hosting** (Cloudflare, AWS,
+Azure, other CDNs and hosters, or an AbuseIPDB usage type), where a hit on the IP may concern
+another site. Every line names its source; nothing is merged into a score.
+
 ### Domain and certificate age
 
 The decision card shows how old the domain registration is (RDAP) and when its first

@@ -172,7 +172,19 @@ class ProviderResult:
             "style": self.style,
             "tier": self.tier,
             "has_raw": bool(self.raw) or bool(self.result_id),
+            "evidence": self._evidence(),
         }
+
+    def _evidence(self) -> dict[str, Any] | None:
+        from osint.evidence import describe
+
+        try:
+            return describe(
+                self.provider, self.tier, self.status.value, self.verdict.value if self.verdict else None,
+                [{"label": f.label, "value": f.value} for f in self.facts], self.last_seen,
+            )
+        except Exception:  # context only: never break a result over it
+            return None
 
 
 @dataclass

@@ -40,6 +40,8 @@ class UrlscanSearch(Provider):
         related: list[Related] = []
         tags = []
         malicious = False
+        if results and ((results[0].get("task") or {}).get("time")):
+            facts.append(Fact("Last scan", str(results[0]["task"]["time"])[:10]))
         for item in results[:3]:
             page = item.get("page") or {}
             if ip := page.get("ip"):

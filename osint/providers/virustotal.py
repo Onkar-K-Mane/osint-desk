@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import hashlib
 import os
 
@@ -45,6 +47,11 @@ class VirusTotal(Provider):
             Fact("Harmless", str(harm)),
             Fact("Undetected", str(undet)),
         ]
+        if attrs.get("last_analysis_date"):
+            try:
+                facts.append(Fact("Last analysis", datetime.fromtimestamp(int(attrs["last_analysis_date"]), tz=timezone.utc).strftime("%Y-%m-%d")))
+            except (TypeError, ValueError, OSError):
+                pass
         related: list[Related] = []
         if as_owner := attrs.get("as_owner") or attrs.get("registrar"):
             facts.append(Fact("Owner" if attrs.get("as_owner") else "Registrar", str(as_owner)))
@@ -73,7 +80,7 @@ class VirusTotal(Provider):
             summary += f"; owner {as_owner}"
         return ParsedResult(
             summary=summary,
-            facts=facts[:6],
+            facts=facts[:9],
             tags=[str(t) for t in tags],
             related=related[:12],
             score=float(mal if mal else (0.5 if sus else 0.0)),

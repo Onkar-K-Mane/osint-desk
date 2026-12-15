@@ -40,6 +40,10 @@ class OTX(Provider):
             facts.append(Fact("ASN", str(data.get("asn"))))
         if data.get("country_name"):
             facts.append(Fact("Country", str(data.get("country_name"))))
+        stamps = [str(p.get("modified") or p.get("created") or "")[:10] for p in ((data.get("pulse_info") or {}).get("pulses") or [])]
+        stamps = sorted(x for x in stamps if x)
+        if stamps:
+            facts.append(Fact("Last pulse", stamps[-1]))
         related = []
         for p in ((data.get("pulse_info") or {}).get("pulses") or [])[:5]:
             name = p.get("name")
