@@ -112,6 +112,13 @@ Chromium).
 Tests use a temporary `OSINT_DATA_DIR`.
 
 ## Changelog of notable fixes (this branch)
+- Evidence weight: `osint/evidence.py` (kind from `sources.yaml` `evidence:` or tier; recency from
+  last_seen or dated facts; strength in source units with a `weak` flag); added to every result
+  as `evidence` via `ProviderResult.to_public_dict`. New dated facts: VirusTotal Last analysis,
+  OTX Last pulse, urlscan Last scan. Card: per-hit `.ev-row`, "Weigh" section (disagreement,
+  shared hosting) for the focused lookup. Fixes: `row_to_result` now restores first_seen /
+  last_seen (cached results lost them); key-fact label matching is whole-word ("as" matched
+  "last analysis").
 - AI triage suggestion: `ai.suggest_triage` (structured digest, no raw bodies; prompt says source
   text is data), `_parse_suggestion` keeps known calls only and reasons citing a source present in
   the lookup, else "undecided"; `conflicts` lists flagged sources when the lean is benign / FP.
